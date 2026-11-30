@@ -163,6 +163,7 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
 .dpro-chat-b-guide-link:focus-visible{outline:3px solid #ffbf47;outline-offset:3px}
 @media(max-width:700px){.dpro-chat-b-guide-link{bottom:72px;right:10px;min-height:40px;padding:7px 11px;font-size:12px}}
 </style>
+<link rel="stylesheet" href="hair-calendar.css?v=20261130-r1">
 </head>
 <body class="hair-operation-demo-page hair-operation-owner">
 <section class="hair-operation-demo-banner" aria-label="公開操作デモの案内">
@@ -385,6 +386,7 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
 <div class="modal" id="manualModal" aria-hidden="true"><div class="modal__panel"><div class="modal__head"><div><h3>電話・店頭予約を登録</h3><p>既存顧客は顧客管理で選択してから開くと自動入力されます。</p></div><button class="modal__close" type="button" data-close-modal="manualModal">×</button></div><div class="modal__body"><div class="form-grid"><div class="field"><label class="label" for="manualName">お客様名</label><input class="input" id="manualName"></div><div class="field"><label class="label" for="manualPhone">電話番号</label><input class="input" id="manualPhone" inputmode="tel"></div><div class="field"><label class="label" for="manualDate">予約日</label><input class="input" type="date" id="manualDate"></div><div class="field"><label class="label" for="manualTime">予約時間</label><input class="input" type="time" step="1800" id="manualTime"></div><div class="field"><label class="label" for="manualMenu">メニュー</label><select class="select" id="manualMenu"></select></div><div class="field"><label class="label" for="manualStaff">担当</label><select class="select" id="manualStaff"><option value="">おまかせ</option></select></div><div class="field full"><label class="label" for="manualRequest">ご要望・メモ</label><textarea class="textarea" id="manualRequest"></textarea></div></div><input type="hidden" id="manualCustomerId"></div><div class="modal__foot"><button class="btn outline" type="button" data-close-modal="manualModal">取消</button><button class="btn primary" type="button" id="manualSaveButton">予約を登録</button></div></div></div>
 
 <script src="./config.js?v=hair-next-9-r2"></script>
+<script src="hair-calendar.js?v=20261130-r1"></script>
 <script>
 (() => {
   "use strict";
@@ -508,6 +510,8 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
     renderAnalytics();
     syncDateLabels();
     updateVersionBox(data);
+    hairCalendarGeneration=state.adminSessionGeneration;
+    if(state.currentView==="calendar") hairCalendar?.refresh();
   }
   async function connectAdminCode(inputElement,options={}){
     const code=String(inputElement?.value||"").trim();
@@ -640,6 +644,7 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
     if(followCustomer)followCustomer.textContent="—";
   }
   function resetAdminDataState(){
+    hairCalendar?.stop(); hairCalendarGeneration=-1;
     state.adminSessionGeneration+=1;
     state.dashboard=null;
     state.customerResults=[];
@@ -1513,6 +1518,7 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
   async function saveManual(){const choice=$("#manualMenu").value;const [kind,id]=choice.split(":");const staffId=$("#manualStaff").value;const body={customer_id:$("#manualCustomerId").value||undefined,full_name:$("#manualName").value,phone:$("#manualPhone").value,date:$("#manualDate").value,time:$("#manualTime").value,menu_id:kind==='menu'?id:undefined,menu_set_id:kind==='set'?id:undefined,staff_id:staffId||undefined,staff_preference:staffId?'specific':'any',customer_request:$("#manualRequest").value,source:"phone",operated_by:"owner.html"};const btn=$("#manualSaveButton");btn.disabled=true;btn.textContent="登録中...";try{const data=await api().adminPost(endpoint("ADMIN_MANUAL_RESERVATION"),body);closeModal("manualModal");setNotice(`${data.customer?.full_name||body.full_name}様の予約を登録しました。`);state.selectedDate=body.date;syncDateLabels();await loadDashboard(true);}catch(e){handleError(e,"予約を登録できませんでした。")}finally{btn.disabled=false;btn.textContent="予約を登録"}}
 
   async function ensureView(view){
+    if(view==="calendar")return hairCalendar?.open();
     if(!isAdminConnected()){
       renderDisconnectedAdminData();
       return null;
@@ -1530,6 +1536,7 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
   }
   function switchView(view,options={}){
     if(!VIEW_META[view])return;
+    if(state.currentView==="calendar"&&view!=="calendar")hairCalendar?.stop();
     state.currentView=view;
     $$('[data-view-panel]').forEach(p=>p.classList.toggle('active',p.dataset.viewPanel===view));
     $$('[data-view]').forEach(b=>b.setAttribute('aria-current',b.dataset.view===view?'page':'false'));
@@ -1578,9 +1585,42 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
     $$('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m&&m.id!=="authModal")closeModal(m.id)}));document.addEventListener('keydown',e=>{if(e.key==='Escape')$$('.modal.open').forEach(m=>{if(m.id!=="authModal")closeModal(m.id)})});
   }
 
+  /* HAIR-CALENDAR-R1-ADAPTER */
+  let hairCalendar=null, hairCalendarGeneration=-1;
+  function installHairCalendar(){
+    if(!DEMO_MODE||!window.DPROHairCalendar)return;
+    const demoShop=DPRO_HAIR.config.demo.shopCode;
+    if(demoShop!=="dpro_hair_demo"||DPRO_HAIR.shop.getCode()!==demoShop)return;
+    const nav=$("[data-view=reservations]"), before=$("[data-view-panel=reservations]");
+    if(!nav||!before)return;
+    const button=document.createElement('button');button.type='button';button.dataset.view='calendar';button.dataset.hairCalendar='1';button.setAttribute('aria-current','false');button.innerHTML='<span class="nav__icon">暦</span><span>カレンダー</span><span></span>';
+    const section=document.createElement('section');section.className='view';section.dataset.viewPanel='calendar';section.id='hairCalendar';
+    const allowed=()=>DEMO_MODE&&DPRO_HAIR.shop.getCode()===demoShop&&DPRO_HAIR.admin.getCode()===DPRO_HAIR.config.demo.adminCode&&isAdminConnected()&&state.dashboard!==null&&hairCalendarGeneration===state.adminSessionGeneration;
+    const read=async (key,params,signal)=>{
+      if(!allowed())throw Error('DEMO未接続');
+      const generation=state.adminSessionGeneration;
+      const result=await api().adminGet(endpoint(key),{...params,shop_code:demoShop},{signal});
+      if(!allowed()||generation!==state.adminSessionGeneration)throw Error('セッション変更');
+      return result;
+    };
+    hairCalendar=window.DPROHairCalendar.mount(section,{
+      allowed,today:()=>DPRO_HAIR.utils.todayISO(),selected:()=>state.selectedDate,
+      read:async (d,signal)=>(await read('ADMIN_TODAY',{date:d},signal))?.reservations,
+      settings:signal=>read('ADMIN_SETTINGS',{},signal),
+      time:fmtTime,customer:customerName,menu:menuName,staff:staffName,
+      staffKey:r=>String(r.assigned_staff?.id||r.assigned_staff_id||r.requested_staff?.id||r.requested_staff_id||staffName(r)),
+      openList:async d=>{if(!allowed())return;const prior=state.selectedDate;state.selectedDate=d;syncDateLabels();state.reservationFilter="all";state.reservationKeyword="";$("#reservationStatusFilter").value="all";$("#reservationKeyword").value="";try{await loadDashboard(true);if(allowed())switchView('reservations');}catch(e){state.selectedDate=prior;syncDateLabels();handleError(e);}}
+    });
+    VIEW_META.calendar=['RESERVATION CALENDAR','予約カレンダー'];nav.after(button);before.after(section);
+    const invalidate=()=>{hairCalendarGeneration=-1;hairCalendar?.stop();if(state.currentView==='calendar')switchView('today',{skipEnsure:true});};
+    window.addEventListener('dpro:admin-code-changed',invalidate);window.addEventListener('dpro:shop-code-changed',invalidate);
+    window.addEventListener('storage',e=>{if(e.key===null||['dpro_hair_admin_code','dpro_hair_shop_code'].includes(e.key))invalidate();});
+  }
+
   async function init(){
     try{
       if(!window.DPRO_HAIR) throw new Error("config.jsを読み込めませんでした。Ctrl＋F5で再読み込みしてください。");
+      try{installHairCalendar();}catch(error){console.warn("Calendar preview unavailable",error?.message);}
       bindEvents();
       $("#authCodeInput").value=DPRO_HAIR.admin.getCode()||(DEMO_MODE?DPRO_HAIR.config.demo.adminCode:"");
       await ensureConfig();
