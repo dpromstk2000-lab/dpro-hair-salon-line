@@ -1,0 +1,214 @@
+name: DPRO HAIR CALENDAR DEMO R1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dpro-hair-calendar-demo-r1.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dpro-hair-calendar-demo-r1
+  cancel-in-progress: false
+jobs:
+  improve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser QA
+        run: |
+          python -m pip install playwright==1.57.0
+          python -m playwright install --with-deps chromium
+      - name: Patch and verify
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          cat > hair-calendar.js <<'DPRO_SOURCE'
+          /* HAIR CALENDAR R1 — demo-only read view, no new write API */
+          (function(global){
+          'use strict';
+          const WD=['日','月','火','水','木','金','土'];
+          const pad=n=>String(n).padStart(2,'0');
+          const date=s=>new Date(s+'T00:00:00Z');
+          const iso=d=>d.toISOString().slice(0,10);
+          const add=(s,n)=>{const d=date(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)};
+          const month=(s,n)=>{const d=date(s);const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return iso(d)};
+          const dow=s=>date(s).getUTCDay();
+          const days=(s,mode)=>{if(mode==='day')return [s];if(mode==='week')return Array.from({length:7},(_,i)=>add(s,i-dow(s)));const first=s.slice(0,7)+'-01',last=new Date(Date.UTC(date(first).getUTCFullYear(),date(first).getUTCMonth()+1,0)).getUTCDate();return Array.from({length:last},(_,i)=>add(first,i));};
+          const title=s=>`${s.slice(0,4)}年${Number(s.slice(5,7))}月${Number(s.slice(8,10))}日（${WD[dow(s)]}）`;
+          const inactive=new Set(['cancelled','no_show']);
+          const status={reserved:'予約済み',confirmed:'確認済み',arrived:'来店済み',in_service:'施術中',finishing:'仕上げ中',payment_waiting:'会計待ち',completed:'完了',cancel_requested:'取消希望',cancelled:'取消済み',no_show:'無断キャンセル'};
+          const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+          const minute=s=>{const m=/^(\d{1,2}):(\d{2})/.exec(s);return m?Number(m[1])*60+Number(m[2]):NaN};
+          const clock=n=>`${pad(Math.floor(n/60))}:${pad(n%60)}`;
+          function mount(root,a){
+            let selected=a.today(),mode='month',staff='all',data=new Map(),errors=new Set(),loading=false,revision=0,controller=null,preview=null,detail=null,settings=null;
+            const session=()=>a.allowed();
+            const rows=d=>(data.get(d)||[]).filter(r=>staff==='all'||a.staffKey(r)===staff);
+            const active=d=>rows(d).filter(r=>!inactive.has(r.status));
+            const closed=d=>{const s=settings?.special_days?.find(x=>x.target_date===d);if(s)return s.is_closed?'臨時休業':'特別営業';const w=settings?.business_hours?.find(x=>Number(x.weekday)===dow(d));return w?.is_closed?'定休日':'';};
+            const dayState=d=>data.has(d)?`${active(d).length}件`:errors.has(d)?'取得失敗':'未取得';
+            const menuClass=r=>{const m=a.menu(r);return m.includes('カラー')?'hc-color':/パーマ|縮毛/.test(m)?'hc-perm':m.includes('カット')?'hc-cut':'hc-other'};
+            function item(r,d){return `<button type="button" class="hc-event ${menuClass(r)} ${inactive.has(r.status)?'hc-cancel':''}" data-hc-detail="${esc(r.id)}" data-hc-date="${d}"><b>${esc(a.time(r.start_at))}–${esc(a.time(r.end_at))}</b><span>${esc(a.customer(r))} / ${esc(a.menu(r))}</span><small>${esc(a.staff(r))}・${esc(status[r.status]||'状態不明')}</small></button>`}
+            function list(d){return !data.has(d)?`<p>${errors.has(d)?'予約を取得できませんでした。再読込してください。':'予約を取得中、または未取得です。'}</p>`:rows(d).length?rows(d).map(r=>item(r,d)).join(''):'<p>表示条件に一致する予約はありません。</p>'}
+            function timeline(){if(!data.has(selected))return list(selected);const all=rows(selected);const configured=settings?.special_days?.find(x=>x.target_date===selected)||settings?.business_hours?.find(x=>Number(x.weekday)===dow(selected));const known=all.flatMap(r=>[minute(a.time(r.start_at)),minute(a.time(r.end_at))]).filter(Number.isFinite);const open=minute(configured?.open_time||''),close=minute(configured?.close_time||'');let start=Math.max(0,Math.floor(Math.min(...known,Number.isFinite(open)?open:540)/30)*30),end=Math.min(1440,Math.ceil(Math.max(...known,Number.isFinite(close)?close:1140)/30)*30);if(end<=start)end=Math.min(1440,start+30);const count=(end-start)/30;const groups=[...new Set(all.map(a.staffKey))];if(!groups.length)groups.push('');return `<p class="hc-note">30分目盛り・施術の開始〜終了を表示。空欄は予約可能を保証しません。</p><div class="hc-scroll"><div class="hc-timegrid" style="grid-template-columns:64px repeat(${groups.length},minmax(150px,1fr))"><b>時間</b>${groups.map(k=>`<b>${esc(all.find(r=>a.staffKey(r)===k)?a.staff(all.find(r=>a.staffKey(r)===k)):'予約なし')}</b>`).join('')}<div class="hc-times">${Array.from({length:count},(_,i)=>`<div>${clock(start+i*30)}</div>`).join('')}</div>${groups.map(k=>`<div class="hc-lane" style="height:${count*44}px">${all.filter(r=>a.staffKey(r)===k).map((r,i,rs)=>{const t=minute(a.time(r.start_at)),e=minute(a.time(r.end_at));if(!Number.isFinite(t)||!Number.isFinite(e)||e<=t||t<start||e>end)return '';const overlap=rs.filter(x=>minute(a.time(x.start_at))<e&&minute(a.time(x.end_at))>t);const j=overlap.indexOf(r);return `<div class="hc-position" style="top:${(t-start)/30*44}px;height:${Math.max(32,(e-t)/30*44)}px;left:${j/overlap.length*100}%;width:${100/overlap.length}%">${item(r,selected)}</div>`}).join('')}</div>`).join('')}</div></div><h4>選択日の予約一覧（全件）</h4>${list(selected)}`}
+            function render(){if(!session()){root.innerHTML='<div class="card">公開DEMOの管理コード1234で接続してください。カレンダーは未接続です。</div>';return;}
+              const range=days(selected,mode);let grid='';if(mode==='month'){let first=range[0];grid=`<div class="hc-month">${WD.map((x,i)=>`<b class="hc-w${i}">${x}</b>`).join('')}${Array.from({length:dow(first)},()=>'<div class="hc-blank"></div>').join('')}${range.map(d=>`<button type="button" class="hc-day hc-w${dow(d)} ${d===selected?'hc-selected':''} ${d===a.today()?'hc-today':''}" data-hc-select="${d}" aria-pressed="${d===selected}"><b>${Number(d.slice(8))}</b><span>${dayState(d)}</span>${closed(d)?`<small>${closed(d)}</small>`:''}</button>`).join('')}</div>`;}else if(mode==='week'){grid=`<div class="hc-scroll"><div class="hc-week">${range.map(d=>`<div><button type="button" class="hc-day hc-w${dow(d)} ${d===selected?'hc-selected':''} ${d===a.today()?'hc-today':''}" data-hc-select="${d}"><b>${Number(d.slice(5,7))}/${Number(d.slice(8))}（${WD[dow(d)]}）</b><span>${dayState(d)}</span><small>${closed(d)}</small></button>${list(d)}</div>`).join('')}</div></div>`;}else grid=timeline();
+              const staffList=new Map();for(const rs of data.values())for(const r of rs)staffList.set(a.staffKey(r),a.staff(r));if(staff!=='all'&&!staffList.has(staff))staffList.set(staff,'選択中の担当');
+              root.innerHTML=`<div class="card hc-card"><div class="hc-head"><h2>予約カレンダー</h2><span class="hc-tag">公開DEMO・閲覧専用</span></div><p class="hc-note">既存の予約データを表示します。予約登録・変更は既存の予約管理から行ってください。</p><div class="hc-controls"><button type="button" data-hc-move="-1">← 前へ</button><button type="button" data-hc-today>今日</button><button type="button" data-hc-move="1">次へ →</button><b id="hc-period">${mode==='month'?`${selected.slice(0,4)}年${Number(selected.slice(5,7))}月`:mode==='week'?`${title(range[0])}〜${title(range[6])}`:title(selected)}</b><div class="hc-modes">${[['month','月'],['week','週'],['day','日']].map(([m,l])=>`<button type="button" data-hc-mode="${m}" aria-pressed="${mode===m}">${l}</button>`).join('')}</div></div><div class="hc-controls"><label>担当者 <select id="hc-staff"><option value="all">全員</option>${[...staffList].map(([k,v])=>`<option value="${esc(k)}" ${staff===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label><button type="button" data-hc-reload>再読込</button><button type="button" data-hc-preview="share">今日の予定を共有</button><button type="button" data-hc-preview="print">選択日を印刷</button></div><p role="status" id="hc-status">${loading?`取得中 ${range.filter(d=>data.has(d)||errors.has(d)).length}/${range.length}`:errors.size?`${errors.size}日取得失敗・再読込してください。`: '表示期間の取得完了'}${settings===null?' ／ 営業日設定未確認':''}</p><div class="hc-legend"><span class="hc-cut">カット</span><span class="hc-color">カラー</span><span class="hc-perm">パーマ等</span><span class="hc-other">その他</span></div>${grid}${mode!=='day'?`<h3>${title(selected)} の予約</h3>${list(selected)}`:''}<div class="hc-controls"><button type="button" data-hc-list>選択日の既存予約管理を開く</button></div><div id="hc-preview" ${preview?'':'hidden'}></div><div id="hc-detail" ${detail?'':'hidden'}></div></div>`;
+              if(preview)renderPreview();if(detail)renderDetail();
+            }
+            function renderDetail(){const r=(data.get(detail.date)||[]).find(r=>String(r.id)===detail.id);const el=root.querySelector('#hc-detail');if(!r||!el)return;el.innerHTML=`<div class="hc-dialog"><h3>予約詳細（閲覧専用）</h3><p>${esc(title(detail.date))} ${esc(a.time(r.start_at))}〜${esc(a.time(r.end_at))}</p><p>${esc(a.customer(r))}／${esc(a.menu(r))}／${esc(a.staff(r))}／${esc(status[r.status]||'状態不明')}</p><button type="button" data-hc-close-detail>閉じる</button></div>`;}
+            function renderPreview(){const el=root.querySelector('#hc-preview');if(!el)return;el.innerHTML=`<div class="hc-dialog"><h3>個人情報を除いた${preview.kind==='share'?'共有':'印刷'}前確認</h3><p>氏名・電話番号・担当者名・施術メニュー・自由記述は含めません。</p><pre>${esc(preview.text)}</pre><button type="button" data-hc-confirm>${preview.kind==='share'?'コピーする':'A4で印刷'}</button> <button type="button" data-hc-close-preview>閉じる</button><p role="status" id="hc-preview-status"></p></div>`;}
+            function stop(){revision++;controller?.abort();controller=null;data.clear();errors.clear();settings=null;loading=false;preview=null;detail=null;root.replaceChildren();}
+            async function refresh(){stop();if(!session()){render();return;}const rev=revision;controller=new AbortController();const signal=controller.signal;const range=days(selected,mode);loading=true;render();const valid=()=>rev===revision&&!signal.aborted&&session();const work=[...range];try{const result=await a.settings(signal);if(valid())settings=result||null;}catch{}if(!valid())return;await Promise.all(Array.from({length:Math.min(3,work.length)},async()=>{while(work.length&&valid()){const d=work.shift();try{const v=await a.read(d,signal);if(valid()){if(!Array.isArray(v))throw Error('invalid reservations');data.set(d,v);}}catch{if(valid())errors.add(d);}if(valid())render();}}));if(valid()){loading=false;render();}}
+            function open(){selected=a.selected()||a.today();staff='all';return refresh();}
+            async function makePreview(kind){const d=kind==='share'?a.today():selected,rev=revision;let rs;try{rs=await a.read(d,controller?.signal);}catch{if(session()&&rev===revision){const el=root.querySelector('#hc-status');if(el)el.textContent='共有・印刷用の予約を取得できませんでした。';}return;}if(!session()||rev!==revision||!Array.isArray(rs))return;const lines=rs.filter(r=>!inactive.has(r.status)).map(r=>[a.time(r.start_at),a.time(r.end_at),status[r.status]||'状態不明']).map(v=>v.map((x,i)=>i<2&& !/^\d{1,2}:\d{2}$/.test(x)?'時刻未設定':x).join(' / '));preview={kind,text:`${title(d)} 美容室の予定（個人情報なし・全担当）\n予約 ${lines.length}件\n${lines.join('\n')}`};render();}
+            async function confirm(){if(!preview||!session())return;const v=preview;const el=root.querySelector('#hc-preview-status');if(v.kind==='share'){try{await navigator.clipboard.writeText(v.text);if(el)el.textContent='コピーしました。送信は行っていません。';}catch{if(el)el.textContent='コピーできませんでした。上の文章を選択してコピーしてください。';}}else{const frame=document.createElement('iframe');frame.title='個人情報を除いた印刷';frame.style.cssText='position:fixed;width:1px;height:1px;left:-9999px;border:0';document.body.append(frame);const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html lang="ja"><meta charset="utf-8"><title>予約予定</title><style>@page{size:A4 portrait;margin:15mm}body{font:14pt sans-serif}pre{white-space:pre-wrap}</style><body><h1>予約予定</h1><pre></pre></body></html>');doc.close();doc.querySelector('pre').textContent=v.text;frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();setTimeout(()=>frame.remove(),60000);}}
+            root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!session())return;const x=b.dataset;if('hcMode'in x){mode=x.hcMode;refresh();}else if('hcMove'in x){selected=mode==='month'?month(selected,Number(x.hcMove)):add(selected,Number(x.hcMove)*(mode==='week'?7:1));refresh();}else if('hcToday'in x){selected=a.today();refresh();}else if('hcSelect'in x){selected=x.hcSelect;detail=null;preview=null;render();}else if('hcReload'in x)refresh();else if('hcDetail'in x){detail={id:x.hcDetail,date:x.hcDate};render();}else if('hcCloseDetail'in x){detail=null;render();}else if('hcPreview'in x)makePreview(x.hcPreview);else if('hcClosePreview'in x){preview=null;render();}else if('hcConfirm'in x)confirm();else if('hcList'in x&&data.has(selected))a.openList(selected);});
+            root.addEventListener('change',e=>{if(e.target.id==='hc-staff'&&session()){staff=e.target.value;detail=null;render();}});
+            return {open,stop,refresh};
+          }
+          global.DPROHairCalendar=Object.freeze({mount,days,add,month,dow});
+          })(window);
+          DPRO_SOURCE
+          cat > hair-calendar.css <<'DPRO_SOURCE'
+          [data-hair-calendar][hidden]{display:none!important}
+          #hairCalendar{min-width:0;color:#183e34}#hairCalendar .hc-card{padding:18px;min-width:0}#hairCalendar h2,#hairCalendar h3{margin:12px 0}#hairCalendar .hc-head,#hairCalendar .hc-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}#hairCalendar .hc-head{justify-content:space-between}#hairCalendar .hc-controls button,#hairCalendar .hc-controls select,#hairCalendar .hc-dialog button{border:1px solid #cbded4;border-radius:8px;background:white;color:#173f34;font:inherit;padding:9px;cursor:pointer}#hairCalendar button[aria-pressed=true]{background:#125b48;color:white}#hairCalendar button:focus-visible{outline:3px solid #b47920;outline-offset:2px}#hairCalendar .hc-note,#hairCalendar #hc-status{font-size:13px;color:#536c62}#hairCalendar .hc-tag{font-size:12px;background:#e0f0e8;padding:6px;border-radius:9px}#hairCalendar .hc-modes{display:flex;gap:4px}#hairCalendar .hc-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}#hairCalendar .hc-month>b{text-align:center;padding:6px}#hairCalendar .hc-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:74px;padding:6px 2px;border:1px solid #d6e5dd;background:#f8fbf9;color:#173f34;border-radius:7px;cursor:pointer;font:inherit;font-size:13px}#hairCalendar .hc-day b{font-size:16px}#hairCalendar .hc-w0{color:#ad3737}#hairCalendar .hc-w6{color:#2862a8}#hairCalendar .hc-today{outline:2px solid #198b69;outline-offset:-2px}#hairCalendar .hc-selected{background:#d8f2e7;color:#064834;border-color:#198b69}#hairCalendar .hc-selected[aria-pressed=true]{background:#125b48;color:#fff}#hairCalendar .hc-scroll{overflow-x:auto;max-width:100%}#hairCalendar .hc-week{display:grid;grid-template-columns:repeat(7,minmax(135px,1fr));gap:5px;min-width:945px}#hairCalendar .hc-week .hc-day{width:100%;margin-bottom:5px}#hairCalendar .hc-event{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;border:1px solid #b9dbca;border-radius:7px;padding:7px;margin:3px 0;font:inherit;overflow-wrap:anywhere;cursor:pointer;color:#173e34;font-size:13px}#hairCalendar .hc-event small{font-size:11px}#hairCalendar .hc-cut{background:#d9f1e5}#hairCalendar .hc-color{background:#e1ebfb}#hairCalendar .hc-perm{background:#f9ebd4}#hairCalendar .hc-other{background:#e8eded}#hairCalendar .hc-cancel{opacity:.75;border-style:dashed}#hairCalendar .hc-legend{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;font-size:12px}#hairCalendar .hc-legend span{padding:4px 8px;border-radius:6px}#hairCalendar .hc-timegrid{display:grid;min-width:max-content;gap:0;border:1px solid #d6e5dd}#hairCalendar .hc-timegrid>b{padding:7px;background:#eaf4ef;border:1px solid #d6e5dd}#hairCalendar .hc-times>div{height:44px;border-bottom:1px solid #d6e5dd;padding:4px;font-size:12px}#hairCalendar .hc-lane{position:relative;min-width:150px;border-left:1px solid #d6e5dd;background:repeating-linear-gradient(to bottom,#fff 0,#fff 43px,#d6e5dd 43px,#d6e5dd 44px)}#hairCalendar .hc-position{position:absolute;padding:1px;overflow:hidden}#hairCalendar .hc-position .hc-event{height:100%;margin:0;overflow:auto;padding:3px}#hairCalendar .hc-dialog{margin:12px 0;border:1px solid #c4ded2;border-radius:12px;padding:12px;background:#f5fbf8}#hairCalendar pre{white-space:pre-wrap;overflow-wrap:anywhere}#hairCalendar [hidden]{display:none!important}@media(max-width:600px){#hairCalendar .hc-card{padding:9px}#hairCalendar .hc-month{gap:2px}#hairCalendar .hc-day{min-height:61px;font-size:10px}#hairCalendar .hc-day b{font-size:14px}#hairCalendar .hc-day small{font-size:9px}#hairCalendar .hc-controls{gap:5px}#hairCalendar .hc-controls button{padding:8px 6px;font-size:12px}}
+          DPRO_SOURCE
+          cat > "$tmp/patch.py" <<'DPRO_SOURCE'
+          from pathlib import Path
+          import re
+          p=Path('owner.html');s=p.read_text(encoding='utf-8')
+          marker='/* HAIR-CALENDAR-R1-ADAPTER */'
+          if marker not in s:
+              def sub(old,new):
+                  global s
+                  assert s.count(old)==1, f'anchor not unique: {old[:90]} ({s.count(old)})'
+                  s=s.replace(old,new,1)
+              sub('</head>','<link rel="stylesheet" href="hair-calendar.css?v=20261130-r1">\n</head>')
+              anchor='<script src="./config.js?v=hair-next-9-r2"></script>'
+              sub(anchor,anchor+'\n<script src="hair-calendar.js?v=20261130-r1"></script>')
+              sub('  function resetAdminDataState(){','  function resetAdminDataState(){\n    hairCalendar?.stop(); hairCalendarGeneration=-1;')
+              sub('    updateVersionBox(data);','    updateVersionBox(data);\n    hairCalendarGeneration=state.adminSessionGeneration;\n    if(state.currentView==="calendar") hairCalendar?.refresh();')
+              sub('  async function ensureView(view){','  async function ensureView(view){\n    if(view==="calendar")return hairCalendar?.open();')
+              sub('    state.currentView=view;','    if(state.currentView==="calendar"&&view!=="calendar")hairCalendar?.stop();\n    state.currentView=view;')
+              sub('      bindEvents();','      try{installHairCalendar();}catch(error){console.warn("Calendar preview unavailable",error?.message);}\n      bindEvents();')
+              adapter='''  /* HAIR-CALENDAR-R1-ADAPTER */
+            let hairCalendar=null, hairCalendarGeneration=-1;
+            function installHairCalendar(){
+              if(!DEMO_MODE||!window.DPROHairCalendar)return;
+              const demoShop=DPRO_HAIR.config.demo.shopCode;
+              if(demoShop!=="dpro_hair_demo"||DPRO_HAIR.shop.getCode()!==demoShop)return;
+              const nav=$("[data-view=reservations]"), before=$("[data-view-panel=reservations]");
+              if(!nav||!before)return;
+              const button=document.createElement('button');button.type='button';button.dataset.view='calendar';button.dataset.hairCalendar='1';button.setAttribute('aria-current','false');button.innerHTML='<span class="nav__icon">暦</span><span>カレンダー</span><span></span>';
+              const section=document.createElement('section');section.className='view';section.dataset.viewPanel='calendar';section.id='hairCalendar';
+              const allowed=()=>DEMO_MODE&&DPRO_HAIR.shop.getCode()===demoShop&&DPRO_HAIR.admin.getCode()===DPRO_HAIR.config.demo.adminCode&&isAdminConnected()&&state.dashboard!==null&&hairCalendarGeneration===state.adminSessionGeneration;
+              const read=async (key,params,signal)=>{
+                if(!allowed())throw Error('DEMO未接続');
+                const generation=state.adminSessionGeneration;
+                const result=await api().adminGet(endpoint(key),{...params,shop_code:demoShop},{signal});
+                if(!allowed()||generation!==state.adminSessionGeneration)throw Error('セッション変更');
+                return result;
+              };
+              hairCalendar=window.DPROHairCalendar.mount(section,{
+                allowed,today:()=>DPRO_HAIR.utils.todayISO(),selected:()=>state.selectedDate,
+                read:async (d,signal)=>(await read('ADMIN_TODAY',{date:d},signal))?.reservations,
+                settings:signal=>read('ADMIN_SETTINGS',{},signal),
+                time:fmtTime,customer:customerName,menu:menuName,staff:staffName,
+                staffKey:r=>String(r.assigned_staff?.id||r.assigned_staff_id||r.requested_staff?.id||r.requested_staff_id||staffName(r)),
+                openList:async d=>{if(!allowed())return;const prior=state.selectedDate;state.selectedDate=d;syncDateLabels();state.reservationFilter="all";state.reservationKeyword="";$("#reservationStatusFilter").value="all";$("#reservationKeyword").value="";try{await loadDashboard(true);if(allowed())switchView('reservations');}catch(e){state.selectedDate=prior;syncDateLabels();handleError(e);}}
+              });
+              VIEW_META.calendar=['RESERVATION CALENDAR','予約カレンダー'];nav.after(button);before.after(section);
+              const invalidate=()=>{hairCalendarGeneration=-1;hairCalendar?.stop();if(state.currentView==='calendar')switchView('today',{skipEnsure:true});};
+              window.addEventListener('dpro:admin-code-changed',invalidate);window.addEventListener('dpro:shop-code-changed',invalidate);
+              window.addEventListener('storage',e=>{if(e.key===null||['dpro_hair_admin_code','dpro_hair_shop_code'].includes(e.key))invalidate();});
+            }
+          
+          '''
+              sub('  async function init(){',adapter+'  async function init(){')
+              p.write_text(s,encoding='utf-8')
+          assert s.count(marker)==1
+          assert s.count('hair-calendar.js?v=20261130-r1')==1
+          assert s.count('hair-calendar.css?v=20261130-r1')==1
+          # Static JS syntax check for every inline block
+          import subprocess,tempfile
+          for js in re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',s,re.S):
+              if not js.strip():continue
+              with tempfile.NamedTemporaryFile(suffix='.js',mode='w',encoding='utf-8') as f:
+                  f.write(js);f.flush();subprocess.run(['node','--check',f.name],check=True)
+          DPRO_SOURCE
+          cat > "$tmp/qa.py" <<'DPRO_SOURCE'
+          import functools, threading, http.server, json, os
+          from pathlib import Path
+          from urllib.parse import urlparse,parse_qs
+          from playwright.sync_api import sync_playwright,expect
+          root=Path.cwd();qa=Path('hair-calendar-qa');qa.mkdir(exist_ok=True)
+          server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(root)))
+          threading.Thread(target=server.serve_forever,daemon=True).start();base=f'http://127.0.0.1:{server.server_port}/'
+          checks=[];requests=[];bad=[];errors=[]
+          with sync_playwright() as pw:
+           b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH') or None,args=['--no-sandbox']);ctx=b.new_context(viewport={'width':1440,'height':1000});p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)))
+           def route(r):
+            u=urlparse(r.request.url)
+            if r.request.url.startswith(base):return r.continue_()
+            if u.hostname!='dpro-hair-salon-line-api.dpromstk2000.workers.dev':return r.abort()
+            headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET, OPTIONS'}
+            if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=headers)
+            if r.request.method!='GET':bad.append(r.request.method);return r.abort()
+            q=parse_qs(u.query);code=r.request.headers.get('x-admin-code');requests.append({'path':u.path,'shop':q.get('shop_code',[''])[0],'code_ok':code=='1234'})
+            if code!='1234' or q.get('shop_code')!=['dpro_hair_demo']:return r.fulfill(status=401,headers=headers,json={'ok':False,'error':{'code':'ADMIN_UNAUTHORIZED','message':'invalid'}})
+            d=q.get('date',['2026-11-30'])[0]
+            rows=[{'id':'qa-'+d+'-a','start_at':d+'T10:00:00+09:00','end_at':d+'T11:30:00+09:00','customer_id':'qa-c1','customer':{'full_name':'架空顧客QA氏名','phone':'00000000000'},'menu':{'menu_name':'カット','price_yen':5000},'assigned_staff':{'id':'a','display_name':'架空担当QA A'},'status':'confirmed'},{'id':'qa-'+d+'-b','start_at':d+'T10:30:00+09:00','end_at':d+'T12:00:00+09:00','customer_id':'qa-c2','customer':{'full_name':'架空顧客B'},'menu':{'menu_name':'カラー'},'assigned_staff':{'id':'b','display_name':'架空担当QA B'},'status':'reserved'}]
+            if u.path=='/api/admin/today':payload={'ok':True,'reservations':rows,'counts':{'total':2,'confirmed':1,'reserved':1},'settings':{},'follow_tasks':[],'next_proposals':[],'attention_customers':[]}
+            elif u.path=='/api/admin/settings':payload={'ok':True,'business_hours':[{'weekday':i,'is_closed':i==3,'open_time':'10:00','close_time':'19:00'} for i in range(7)],'special_days':[],'settings':{}}
+            else:payload={'ok':True}
+            return r.fulfill(status=200,headers=headers,json=payload)
+           ctx.route('**/*',route)
+           p.goto(base+'owner.html?demo=1');expect(p.locator('[data-view=calendar]')).to_be_visible();checks.append('demo_nav')
+           p.locator('[data-view=calendar]').click();expect(p.locator('#hairCalendar')).to_contain_text('未接続');checks.append('unauthenticated_blocked')
+           p.locator('#topAdminCodeInput').fill('1234');p.locator('#topAdminCodeSave').click();expect(p.locator('#topAdminConnectionStatus')).to_contain_text('接続しました',timeout=12000);checks.append('existing_mock_auth')
+           p.locator('[data-view=calendar]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);expect(p.locator('.hc-day').first).to_contain_text('2件');checks.append('month_counts')
+           expect(p.locator('.hc-day').filter(has_text='定休日').first).to_be_visible();checks.append('closed_days')
+           p.locator('#hc-staff').select_option('a');expect(p.locator('.hc-day').first).to_contain_text('1件');checks.append('staff_filter')
+           p.locator('#hc-staff').select_option('all');p.locator('[data-hc-mode=week]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=20000);expect(p.locator('.hc-week > div')).to_have_count(7);checks.append('week')
+           p.locator('[data-hc-mode=day]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=20000);expect(p.locator('.hc-lane')).to_have_count(2);expect(p.locator('.hc-times')).to_contain_text('10:30');expect(p.locator('.hc-position')).to_have_count(2);checks.append('day_duration')
+           p.locator('.hc-position button').first.click();expect(p.locator('#hc-detail')).to_contain_text('架空顧客QA氏名');p.locator('[data-hc-close-detail]').click();checks.append('reservation_detail')
+           p.locator('[data-hc-move="1"]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=20000);p.locator('[data-hc-preview=share]').click();expect(p.locator('#hc-preview')).to_be_visible();t=p.locator('#hc-preview pre').inner_text();assert not any(x in t for x in ['架空顧客','架空担当','00000000000','カット','カラー']);today=p.evaluate('DPRO_HAIR.utils.todayISO()');assert today[:4]+'年'+str(int(today[5:7]))+'月'+str(int(today[8:]))+'日' in t;checks.append('share_today_privacy')
+           p.locator('[data-hc-close-preview]').click();p.locator('[data-hc-preview=print]').click();expect(p.locator('#hc-preview')).to_be_visible();assert '架空顧客' not in p.locator('#hc-preview pre').inner_text();checks.append('print_preview_privacy')
+           p.locator('[data-hc-close-preview]').click();p.set_viewport_size({'width':390,'height':844});p.locator('[data-hc-mode=month]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);assert p.locator('.hc-month').evaluate('e=>e.scrollWidth<=e.clientWidth+2');p.locator('#hairCalendar').screenshot(path=str(qa/'mobile.png'));checks.append('mobile_month')
+           p.set_viewport_size({'width':1440,'height':1000});p.locator('[data-hc-list]').click();expect(p.locator('[data-view-panel=reservations]')).to_be_visible(timeout=15000);expect(p.locator('#reservationPageList')).to_contain_text('架空顧客QA氏名');checks.append('existing_reservation_list')
+           p.locator('[data-view=calendar]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);p.locator('#hairCalendar').screenshot(path=str(qa/'desktop.png'));p.locator('#topAdminCodeClear').click();expect(p.locator('[data-view-panel=today]')).to_be_visible();assert p.locator('#hairCalendar').inner_text()=='';checks.append('disconnect_clears')
+           p.goto(base+'owner.html');expect(p.locator('[data-view=calendar]')).to_have_count(0);checks.append('normal_mode_unchanged')
+           p.evaluate("localStorage.setItem('dpro_hair_shop_code','qa_other_shop')");p.goto(base+'owner.html?demo=1');expect(p.locator('[data-view=calendar]')).to_have_count(0);checks.append('non_demo_shop_blocked')
+           assert not bad,bad;assert all(x['shop']=='dpro_hair_demo' and x['code_ok'] for x in requests),requests;assert not errors,errors;checks+=['zero_write_requests','demo_shop_only','no_uncaught_errors'];b.close()
+          server.shutdown();result={'checks':checks,'passed':len(checks),'mock_get_requests':len(requests),'real_api_calls':0,'write_requests':len(bad),'note':'mock API on real owner source; not live server authentication'};(qa/'RESULT.json').write_text(json.dumps(result,ensure_ascii=False,indent=2));print(json.dumps(result,ensure_ascii=False))
+          DPRO_SOURCE
+          python "$tmp/patch.py"
+          node --check hair-calendar.js
+          python "$tmp/qa.py"
+          git diff --check
+          test -z "$(git diff --name-only | grep -vE '^(owner.html|hair-calendar.js|hair-calendar.css)$' || true)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DPRO-HAIR-CALENDAR-R1-QA
+          path: hair-calendar-qa/
+          if-no-files-found: warn
+      - name: Commit verified demo UI only
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- owner.html hair-calendar.js hair-calendar.css
+          if ! git diff --cached --quiet; then git commit -m 'DPRO HAIR demo-only reservation calendar R1'; git push origin HEAD:main; fi
+      - name: Request Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
