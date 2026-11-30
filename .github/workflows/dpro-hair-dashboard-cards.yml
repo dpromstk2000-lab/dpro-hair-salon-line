@@ -1,0 +1,136 @@
+name: DPRO HAIR dashboard card layout and return
+'on':
+  push:
+    paths:
+    - .github/workflows/dpro-hair-dashboard-cards.yml
+  workflow_dispatch: {}
+permissions:
+  contents: write
+  pages: write
+jobs:
+  patch-and-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install browser QA
+      run: |-
+        python -m pip install playwright
+        python -m playwright install --with-deps chromium
+    - name: Patch dashboard and verify browser
+      run: |
+        set -euo pipefail
+        test "$(git hash-object owner.html)" = "f7cb0f2257039b1c5a9d3799ca3a1f66173f6fdb" || { echo 'Baseline changed; stopping'; exit 1; }
+        tmp=$(mktemp -d)
+        cat > "$tmp/patch.py" <<'DPRO_PY'
+        from pathlib import Path
+        import re, subprocess, tempfile
+
+        def once(s,a,b):
+            assert s.count(a)==1, 'anchor mismatch: '+a[:120]
+            return s.replace(a,b,1)
+
+        def patch(s):
+            css='''<style id="dpro-owner-stat-layout">
+        #todayStats .stat,#analyticsStats .stat{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:7px;min-width:0;min-height:128px;padding:14px;text-align:left;font-family:inherit;white-space:normal}
+        #todayStats .stat__label,#analyticsStats .stat__label{display:block;width:100%;line-height:1.4;overflow-wrap:anywhere;font-size:.85rem;font-weight:850}
+        #todayStats .stat__value,#analyticsStats .stat__value{display:block;margin:0;max-width:100%;font-size:2rem;line-height:1.12;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+        #todayStats .stat__sub,#analyticsStats .stat__sub{display:block;width:100%;margin:0;line-height:1.45;overflow-wrap:anywhere;font-size:.76rem}
+        #todayStats .stat:focus-visible{outline:3px solid var(--brand2);outline-offset:3px}
+        @media(max-width:820px){#todayStats .stat,#analyticsStats .stat{padding:12px;min-height:116px}}
+        </style>'''
+            s=once(s,'</head>',css+'\n</head>')
+            s=once(s,'<article class="stat ${cl}" data-filter="${f}"><span class="stat__label">${safe(l)}</span><strong class="stat__value">${Number(v)}</strong><span class="stat__sub">${safe(s)}</span></article>','<button type="button" class="stat ${cl}" data-filter="${f}"><span class="stat__label">${safe(l)}</span><strong class="stat__value">${Number(v)}</strong><span class="stat__sub">${safe(s)}</span></button>')
+            back='<button class="btn outline" type="button" data-action="return-dashboard">← 今日の画面へ戻る</button>'
+            for view in ['reservations','follow']:
+                start=s.index('data-view-panel="'+view+'"');end=s.index('</section>',start)
+                section=s[start:end];section=once(section,'<div class="actions">','<div class="actions">'+back);s=s[:start]+section+s[end:]
+            start=s.index('id="reservationStatusFilter"');end=s.index('</select>',start)
+            section=s[start:end];section=once(section,'<option value="in_service">施術中</option>','<option value="active_service">施術中・仕上げ中</option><option value="in_service">施術中</option>');section+='<option value="overdue">遅れ確認</option>';s=s[:start]+section+s[end:]
+            s=once(s,'(c.in_service||0)+(c.finishing||0),"施術中・仕上げ中","info","in_service"','(c.in_service||0)+(c.finishing||0),"施術中・仕上げ中","info","active_service"')
+            s=once(s,'else list=list.filter(r=>r.status===filter)','else if(filter==="active_service")list=list.filter(r=>["in_service","finishing"].includes(r.status));else list=list.filter(r=>r.status===filter)')
+            s=once(s,'if(statFilter){if(statFilter==="follow")return switchView("follow");state.reservationFilter=statFilter;$("#reservationStatusFilter").value=["overdue","all"].includes(statFilter)?"all":statFilter;renderReservations();switchView("reservations");return}', 'if(statFilter){if(statFilter==="follow")return switchView("follow");state.reservationFilter=statFilter;state.reservationKeyword="";$("#reservationStatusFilter").value=statFilter;$("#reservationKeyword").value="";if(isAdminConnected()&&state.dashboard)renderReservations();switchView("reservations");return}if(e.target.closest(\'[data-action="return-dashboard"]\')){state.reservationFilter="all";state.reservationKeyword="";$("#reservationStatusFilter").value="all";$("#reservationKeyword").value="";if(isAdminConnected()&&state.dashboard)renderReservations();else renderDisconnectedAdminData();return switchView("today");}')
+            assert '20261130-r2' in s and 'id="dproGuideCenterLink"' in s
+            return s
+
+        if __name__=='__main__':
+            p=Path('owner.html');s=p.read_text();out=patch(s);assert out!=s
+            with tempfile.TemporaryDirectory() as td:
+                for i,m in enumerate(re.finditer(r'<script\b([^>]*)>(.*?)</script>',out,re.S|re.I)):
+                    if 'src=' in m[1] or not m[2].strip() or 'application/json' in m[1]:continue
+                    js=Path(td)/f'inline{i}.js';js.write_text(m[2]);subprocess.run(['node','--check',str(js)],check=True)
+            p.write_text(out)
+            print('Dashboard card patch applied; inline JS syntax OK')
+        DPRO_PY
+        cat > "$tmp/qa.py" <<'DPRO_PY'
+        from pathlib import Path
+        from playwright.sync_api import sync_playwright,expect
+        from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+        from datetime import datetime,timedelta
+        from zoneinfo import ZoneInfo
+        import functools, threading, json, os
+        out=Path('dashboard-qa');out.mkdir(exist_ok=True)
+        server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory=str(Path.cwd())))
+        threading.Thread(target=server.serve_forever,daemon=True).start();base=f'http://127.0.0.1:{server.server_port}/'
+        checks=[];writes=[];errors=[]
+        now=datetime.now(ZoneInfo('Asia/Tokyo'));day=now.date().isoformat()
+        rows=[]
+        for i,status in enumerate(['reserved','confirmed','in_service','finishing','payment_waiting','cancel_requested']):
+            start=now-timedelta(hours=2) if status=='confirmed' else now+timedelta(hours=2)
+            rows.append({'id':f'qa-{i}','customer_id':f'qa-c{i}','customer':{'full_name':f'架空顧客{i}'},'menu':{'menu_name':'カット'},'assigned_staff':{'id':'a','display_name':'架空担当'},'status':status,'start_at':start.isoformat(),'end_at':(start+timedelta(hours=1)).isoformat()})
+        counts={'total':6,'reserved':1,'confirmed':1,'in_service':1,'finishing':1,'payment_waiting':1,'cancel_requested':1,'overdue':1,'follow_due':6}
+        with sync_playwright() as pw:
+            b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH') or None,args=['--no-sandbox']);p=b.new_page(viewport={'width':1753,'height':831});p.on('pageerror',lambda e:errors.append(str(e)))
+            def route(r):
+                u=r.request.url
+                if u.startswith(base):return r.continue_()
+                if not u.startswith('https://dpro-hair-salon-line-api.dpromstk2000.workers.dev/'):return r.abort()
+                headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET, OPTIONS'}
+                if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=headers)
+                if r.request.method!='GET':writes.append(r.request.method);return r.abort()
+                payload={'ok':True}
+                if '/api/admin/today?' in u:payload.update(shop={'shop_code':'dpro_hair_demo'},reservations=rows,counts=counts,settings={},follow_tasks=[],next_proposals=[],attention_customers=[])
+                if '/api/admin/' in u and r.request.headers.get('x-admin-code')!='1234':return r.fulfill(status=401,headers=headers,json={'ok':False,'error':{'code':'ADMIN_UNAUTHORIZED'}})
+                return r.fulfill(status=200,headers=headers,json=payload)
+            p.route('**/*',route);p.goto(base+'owner.html?demo=1');p.locator('#topAdminCodeInput').fill('1234');p.locator('#topAdminCodeSave').click();expect(p.locator('#topAdminConnectionStatus')).to_contain_text('接続しました',timeout=20000)
+            expect(p.locator('#todayStats button.stat')).to_have_count(8);checks.append('eight_native_buttons')
+            def layout(selector):
+                return p.locator(selector+' .stat').evaluate_all('''cards=>cards.length===8&&cards.every(c=>{let a=c.querySelector('.stat__label').getBoundingClientRect(),b=c.querySelector('.stat__value').getBoundingClientRect(),d=c.querySelector('.stat__sub').getBoundingClientRect(),r=c.getBoundingClientRect();return a.bottom<=b.top+0.5&&b.bottom<=d.top+0.5&&d.bottom<=r.bottom&&[a,b,d].every(x=>x.left>=r.left&&x.right<=r.right+0.5)&&c.scrollWidth<=c.clientWidth+2})''')
+            for width in [1920,1753,1440,1280,1024,820,390,320]:
+                p.set_viewport_size({'width':width,'height':900});assert layout('#todayStats'),f'card geometry {width}';checks.append(f'card_layout_{width}')
+            p.screenshot(path=str(out/'mobile.png'));p.set_viewport_size({'width':1753,'height':900});p.screenshot(path=str(out/'desktop.png'))
+            date_text=p.locator('#businessDateLabel').inner_text()
+            for filt,n in [('all',6),('reserved',1),('confirmed',1),('active_service',2),('payment_waiting',1),('cancel_requested',1),('overdue',1)]:
+                card=p.locator(f'#todayStats [data-filter="{filt}"]');card.click();expect(p.locator('[data-view-panel="reservations"]')).to_be_visible();expect(p.locator('#reservationStatusFilter')).to_have_value(filt);expect(p.locator('#reservationPageSummary')).to_contain_text(f'中 {n}件を表示');p.locator('[data-view-panel="reservations"] [data-action="return-dashboard"]').click();expect(p.locator('[data-view-panel="today"]')).to_be_visible();expect(p.locator('#businessDateLabel')).to_have_text(date_text);expect(p.locator('#reservationSummary')).to_contain_text('6件を表示');checks.append('filter_and_return_'+filt)
+            p.locator('#todayStats [data-filter="follow"]').click();expect(p.locator('[data-view-panel="follow"]')).to_be_visible();p.locator('[data-view-panel="follow"] [data-action="return-dashboard"]').click();expect(p.locator('[data-view-panel="today"]')).to_be_visible();checks.append('follow_return')
+            p.locator('#todayStats [data-filter="reserved"]').focus();p.keyboard.press('Enter');expect(p.locator('[data-view-panel="reservations"]')).to_be_visible();p.locator('[data-view-panel="reservations"] [data-action="return-dashboard"]').click();checks.append('keyboard_navigation')
+            p.locator('[data-view="analytics"]').click();assert layout('#analyticsStats');checks.append('analytics_layout')
+            p.locator('[data-view="today"]').click();expect(p.locator('[data-view="calendar"]')).to_be_visible();expect(p.locator('#dproGuideCenterLink')).to_be_visible();checks.append('calendar_and_guide_preserved')
+            p.locator('#topAdminCodeClear').click();expect(p.locator('#todayStats [data-filter="all"] .stat__value')).to_have_text('0');p.locator('#todayStats [data-filter="all"]').click();expect(p.locator('#reservationPageSummary')).to_have_text('管理コード未接続');p.locator('[data-view-panel="reservations"] [data-action="return-dashboard"]').click();expect(p.locator('[data-view-panel="today"]')).to_be_visible();checks.append('disconnected_return_no_data')
+            assert not writes,writes;assert not errors,errors;checks.append('no_writes_or_uncaught_errors');b.close()
+        server.shutdown();report={'passed':len(checks),'checks':checks,'write_requests':len(writes),'real_api_requests':0};(out/'RESULT.json').write_text(json.dumps(report,ensure_ascii=False,indent=2));print(json.dumps(report,ensure_ascii=False))
+        DPRO_PY
+        python "$tmp/patch.py"
+        python "$tmp/qa.py"
+        git diff --check
+        test "$(git diff --name-only)" = "owner.html"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: DPRO-HAIR-DASHBOARD-QA
+        path: dashboard-qa/
+        if-no-files-found: warn
+    - name: Commit verified dashboard
+      run: |-
+        git config user.name 'github-actions[bot]'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        git add -- owner.html
+        git commit -m 'DPRO HAIR dashboard card layout and return'
+        git push origin HEAD:main
+    - name: Request Pages build
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
