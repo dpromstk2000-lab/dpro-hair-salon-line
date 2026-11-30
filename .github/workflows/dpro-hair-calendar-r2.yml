@@ -1,0 +1,220 @@
+name: DPRO HAIR CALENDAR R2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dpro-hair-calendar-r2.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dpro-hair-calendar-r2
+  cancel-in-progress: false
+jobs:
+  improve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser QA
+        run: |
+          python -m pip install playwright==1.57.0
+          python -m playwright install --with-deps chromium
+      - name: Patch and verify UI and live read-only API
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          cat > "$tmp/patch.py" <<'DPRO_SOURCE'
+          from pathlib import Path
+          import hashlib,sys,re
+          HERE=Path(__file__).resolve().parent
+          BASE={'hair-calendar.js':'d7161bce73ff490ebb4f172038240c7661ba08c7','owner.html':'187699589ae9c203d840a4b778946997f8a7622f','owner-ipad.html':'36d8f79834bdf75edbd892445d000132f876bba5'}
+          def blobhash(b):return hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()
+          def once(s,old,new):
+              assert s.count(old)==1, f'anchor mismatch: {old[:100]}'
+              return s.replace(old,new,1)
+          def module(s):
+              s=once(s,'/* HAIR CALENDAR R1 — demo-only read view, no new write API */','/* HAIR CALENDAR R2 — authenticated range API, read only */')
+              s=once(s,'公開DEMOの管理コード1234で接続してください。カレンダーは未接続です。','店舗の管理コードで接続してください。カレンダーは未接続です。')
+              s=once(s,'公開DEMO・閲覧専用','${a.demo?"公開DEMO":"管理者"}・閲覧専用')
+              start=s.index('  async function refresh(){');end=s.index('  function open(){',start)
+              s=s[:start]+'''  function dateKey(value){const d=new Date(value);if(!Number.isFinite(d.getTime()))return '';return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);}
+            async function refresh(){stop();if(!session()){render();return;}const rev=revision;controller=new AbortController();const signal=controller.signal;const range=days(selected,mode);loading=true;render();const valid=()=>rev===revision&&!signal.aborted&&session();try{const result=await a.readRange(range[0],range.at(-1),signal);if(!valid())return;if(result?.calendar_version!=='HAIR-CALENDAR-R2'||result.from!==range[0]||result.to!==range.at(-1)||!Array.isArray(result.reservations))throw Error('invalid range');const next=new Map(range.map(d=>[d,[]]));for(const r of result.reservations){const key=dateKey(r.start_at);if(!next.has(key))throw Error('unexpected date');next.get(key).push(r);}data=next;settings={business_hours:result.business_hours,special_days:result.special_days};}catch{if(valid())for(const d of range)errors.add(d);}if(valid()){loading=false;render();}}
+          '''+s[end:]
+              s=once(s,'rs=await a.read(d,controller?.signal);','const result=await a.readRange(d,d,controller?.signal);if(result?.calendar_version!=="HAIR-CALENDAR-R2"||result.from!==d||result.to!==d)throw Error("invalid range");rs=result.reservations;')
+              return s
+
+          def owner(s):
+              s=once(s,'hair-calendar.js?v=20261130-r1','hair-calendar.js?v=20261130-r2')
+              s=once(s,'    if(!DEMO_MODE||!window.DPROHairCalendar)return;\n    const demoShop=DPRO_HAIR.config.demo.shopCode;\n    if(demoShop!=="dpro_hair_demo"||DPRO_HAIR.shop.getCode()!==demoShop)return;','''    if(!window.DPROHairCalendar)return;
+              const demoShop=DPRO_HAIR.config.demo.shopCode;
+              const shop=DPRO_HAIR.shop.getCode();
+              if(DEMO_MODE!==(shop===demoShop))return;''')
+              s=once(s,'    const allowed=()=>DEMO_MODE&&DPRO_HAIR.shop.getCode()===demoShop&&DPRO_HAIR.admin.getCode()===DPRO_HAIR.config.demo.adminCode&&isAdminConnected()&&state.dashboard!==null&&hairCalendarGeneration===state.adminSessionGeneration;','''    const allowed=()=>DPRO_HAIR.shop.getCode()===shop&&DEMO_MODE===(shop===demoShop)&&(!DEMO_MODE||DPRO_HAIR.admin.getCode()===DPRO_HAIR.config.demo.adminCode)&&isAdminConnected()&&state.dashboard?.shop?.shop_code===shop&&hairCalendarGeneration===state.adminSessionGeneration;''')
+              s=once(s,'    const read=async (key,params,signal)=>{','    const read=async (from,to,signal)=>{')
+              s=once(s,"if(!allowed())throw Error('DEMO未接続');","if(!allowed())throw Error('未接続');")
+              s=once(s,'const result=await api().adminGet(endpoint(key),{...params,shop_code:demoShop},{signal});','const result=await api().adminGet("/api/admin/calendar",{from,to,shop_code:shop},{signal});')
+              s=once(s,"if(!allowed()||generation!==state.adminSessionGeneration)throw Error('セッション変更');","if(!allowed()||generation!==state.adminSessionGeneration||result?.shop_code!==shop)throw Error('セッション変更');")
+              s=once(s,"      read:async (d,signal)=>(await read('ADMIN_TODAY',{date:d},signal))?.reservations,\n      settings:signal=>read('ADMIN_SETTINGS',{},signal),","      demo:DEMO_MODE, readRange:read,")
+              return s
+
+          def ipad(s):
+              s=once(s,'</head>','<link rel="stylesheet" href="hair-calendar.css?v=20261130-r1">\n</head>')
+              anchor='<script src="./config.js?v=hair-next-4-r3-next7-r1"></script>'
+              s=once(s,anchor,anchor+'\n<script src="hair-calendar.js?v=20261130-r2"></script>')
+              s=once(s,'}catch(error){if(error?.isUnauthorized){C().admin.clearCode();setAdminState("管理コードを再入力してください。","error")}notify(errorMessage(error),"error")}finally{S.loading=false;', '}catch(error){hcEpoch++;hcVerified=null;hc?.stop();if(error?.isUnauthorized){C().admin.clearCode();setAdminState("管理コードを再入力してください。","error")}notify(errorMessage(error),"error")}finally{S.loading=false;')
+              # Capture session across existing dashboard requests, so a late response cannot grant calendar access.
+              s=once(s,'const [dashboard,staff,menus]=await Promise.all(','const hcSession=hcEpoch, hcCode=C().admin.getCode(), hcShop=C().shop.getCode();const [dashboard,staff,menus]=await Promise.all(')
+              s=once(s,'S.dashboard=dashboard;S.staff=', 'if(hcEpoch!==hcSession||C().admin.getCode()!==hcCode||C().shop.getCode()!==hcShop)return;hcVerified=dashboard?.shop?.shop_code===hcShop?{code:hcCode,shop:hcShop,epoch:hcSession}:null;S.dashboard=dashboard;S.staff=')
+              s=once(s,'function bind(){','''let hcEpoch=0,hcVerified=null,hc=null;
+          function installIpadCalendar(){
+           if(!window.DPROHairCalendar)return;
+           const demoShop=C().config.demo.shopCode,shop=C().shop.getCode();if(DEMO_MODE!==(shop===demoShop))return;
+           const b=document.createElement('button');b.type='button';b.className='btn outline';b.id='hcIpadOpen';b.textContent='予約カレンダー';$('#refreshButton').after(b);
+           const section=document.createElement('section');section.id='hairCalendar';section.hidden=true;section.dataset.hairCalendar='1';document.querySelector('main.app').prepend(section);
+           const allowed=()=>!!hcVerified&&hcVerified.epoch===hcEpoch&&hcVerified.shop===shop&&C().shop.getCode()===shop&&C().admin.getCode()===hcVerified.code&&(!DEMO_MODE||hcVerified.code===C().config.demo.adminCode);
+           const close=()=>{hc?.stop();section.hidden=true;b.textContent='予約カレンダー'};
+           const invalidate=()=>{hcEpoch++;hcVerified=null;close()};
+           window.addEventListener('dpro:admin-code-changed',invalidate);window.addEventListener('dpro:shop-code-changed',invalidate);window.addEventListener('storage',e=>{if(e.key===null||['dpro_hair_admin_code','dpro_hair_shop_code'].includes(e.key))invalidate()});
+           hc=window.DPROHairCalendar.mount(section,{demo:DEMO_MODE,allowed,today,selected:()=>$('#workDate').value||today(),
+            readRange:async(from,to,signal)=>{if(!allowed())throw Error('未接続');const epoch=hcEpoch;const result=await C().api.adminGet('/api/admin/calendar',{from,to,shop_code:shop},{signal});if(!allowed()||epoch!==hcEpoch||result?.shop_code!==shop)throw Error('セッション変更');return result;},
+            time:fmtT,customer:r=>r.customer?.full_name||'お客様',menu:r=>r.menu_set?.set_name||r.menu?.menu_name||(r.items||[]).map(i=>i.menu?.menu_name).filter(Boolean).join('＋')||'メニュー未設定',staff:r=>r.assigned_staff?.display_name||r.requested_staff?.display_name||'おまかせ',staffKey:r=>String(r.assigned_staff?.id||r.requested_staff?.id||'any'),
+            openList:async d=>{if(!allowed())return;$('#workDate').value=d;close();await bootstrap();$('#workDate').scrollIntoView({block:'center'});}
+           });
+           b.onclick=()=>{if(!section.hidden){close();return;}section.hidden=false;b.textContent='カレンダーを閉じる';hc.open();section.scrollIntoView({block:'start'});};
+          }
+          function bind(){installIpadCalendar();''')
+              return s
+          if __name__=='__main__':
+              root=Path.cwd()
+              for f,h in BASE.items():assert blobhash((root/f).read_bytes())==h,f'baseline differs: {f}'
+              for f,fn in [('hair-calendar.js',module),('owner.html',owner),('owner-ipad.html',ipad)]:
+                  (root/f).write_text(fn((root/f).read_text(encoding='utf-8')),encoding='utf-8')
+              print('R2 UI patch applied to verified R1 sources')
+          DPRO_SOURCE
+          cat > "$tmp/qa.py" <<'DPRO_SOURCE'
+          import functools, threading, http.server, json, os
+          from pathlib import Path
+          from datetime import date,timedelta
+          from urllib.parse import urlparse,parse_qs
+          from playwright.sync_api import sync_playwright,expect
+          root=Path.cwd();qa=Path('hair-calendar-qa');qa.mkdir(exist_ok=True)
+          server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(root)))
+          threading.Thread(target=server.serve_forever,daemon=True).start();base=f'http://127.0.0.1:{server.server_port}/'
+          checks=[];requests=[];bad=[];errors=[]
+          with sync_playwright() as pw:
+           b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH') or None,args=['--no-sandbox']);ctx=b.new_context(viewport={'width':1440,'height':1000});p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)))
+           def route(r):
+            u=urlparse(r.request.url)
+            if r.request.url.startswith(base):return r.continue_()
+            if u.hostname!='dpro-hair-salon-line-api.dpromstk2000.workers.dev':return r.abort()
+            headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET, OPTIONS'}
+            if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=headers)
+            if r.request.method!='GET':bad.append(r.request.method);return r.abort()
+            q=parse_qs(u.query);code=r.request.headers.get('x-admin-code');requests.append({'path':u.path,'shop':q.get('shop_code',[''])[0],'code_ok':code=='1234'})
+            if code!='1234' or q.get('shop_code')!=['dpro_hair_demo']:return r.fulfill(status=401,headers=headers,json={'ok':False,'error':{'code':'ADMIN_UNAUTHORIZED','message':'invalid'}})
+            d=q.get('date',['2026-11-30'])[0]
+            rows=[{'id':'qa-'+d+'-a','start_at':d+'T10:00:00+09:00','end_at':d+'T11:30:00+09:00','customer_id':'qa-c1','customer':{'full_name':'架空顧客QA氏名','phone':'00000000000'},'menu':{'menu_name':'カット','price_yen':5000},'assigned_staff':{'id':'a','display_name':'架空担当QA A'},'status':'confirmed'},{'id':'qa-'+d+'-b','start_at':d+'T10:30:00+09:00','end_at':d+'T12:00:00+09:00','customer_id':'qa-c2','customer':{'full_name':'架空顧客B'},'menu':{'menu_name':'カラー'},'assigned_staff':{'id':'b','display_name':'架空担当QA B'},'status':'reserved'}]
+            if u.path=='/api/admin/today':payload={'ok':True,'shop':{'shop_code':'dpro_hair_demo'},'reservations':rows,'counts':{'total':2,'confirmed':1,'reserved':1},'settings':{},'follow_tasks':[],'next_proposals':[],'attention_customers':[]}
+            elif u.path=='/api/admin/calendar':
+             start=q['from'][0];end=q['to'][0];ranged=[];cur=date.fromisoformat(start)
+             while cur<=date.fromisoformat(end):
+              day=cur.isoformat()
+              for item in rows:
+               r=dict(item);r['id']=item['id'].replace(d,day);r['start_at']=item['start_at'].replace(d,day);r['end_at']=item['end_at'].replace(d,day);ranged.append(r)
+              cur+=timedelta(days=1)
+             payload={'ok':True,'calendar_version':'HAIR-CALENDAR-R2','from':start,'to':end,'shop_code':'dpro_hair_demo','reservations':ranged,'business_hours':[{'weekday':i,'is_closed':i==3,'open_time':'10:00','close_time':'19:00'} for i in range(7)],'special_days':[]}
+            elif u.path=='/api/admin/settings':payload={'ok':True,'business_hours':[{'weekday':i,'is_closed':i==3,'open_time':'10:00','close_time':'19:00'} for i in range(7)],'special_days':[],'settings':{}}
+            elif u.path=='/api/admin/staff':payload={'ok':True,'staff':[]}
+            elif u.path=='/api/admin/menus':payload={'ok':True,'menus':[]}
+            else:payload={'ok':True}
+            return r.fulfill(status=200,headers=headers,json=payload)
+           ctx.route('**/*',route)
+           p.goto(base+'owner.html?demo=1');expect(p.locator('[data-view=calendar]')).to_be_visible();checks.append('demo_nav')
+           p.locator('[data-view=calendar]').click();expect(p.locator('#hairCalendar')).to_contain_text('未接続');checks.append('unauthenticated_blocked')
+           p.locator('#topAdminCodeInput').fill('1234');p.locator('#topAdminCodeSave').click();expect(p.locator('#topAdminConnectionStatus')).to_contain_text('接続しました',timeout=12000);checks.append('existing_mock_auth')
+           n=sum(x['path']=='/api/admin/calendar' for x in requests);p.locator('[data-view=calendar]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);expect(p.locator('.hc-day').first).to_contain_text('2件');assert sum(x['path']=='/api/admin/calendar' for x in requests)-n==1;checks+=['month_counts','month_single_request']
+           expect(p.locator('.hc-day').filter(has_text='定休日').first).to_be_visible();checks.append('closed_days')
+           p.locator('#hc-staff').select_option('a');expect(p.locator('.hc-day').first).to_contain_text('1件');checks.append('staff_filter')
+           p.locator('#hc-staff').select_option('all');p.locator('[data-hc-mode=week]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=20000);expect(p.locator('.hc-week > div')).to_have_count(7);checks.append('week')
+           p.locator('[data-hc-mode=day]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=20000);expect(p.locator('.hc-lane')).to_have_count(2);expect(p.locator('.hc-times')).to_contain_text('10:30');expect(p.locator('.hc-position')).to_have_count(2);checks.append('day_duration')
+           p.locator('.hc-position button').first.click();expect(p.locator('#hc-detail')).to_contain_text('架空顧客QA氏名');p.locator('[data-hc-close-detail]').click();checks.append('reservation_detail')
+           p.locator('[data-hc-move="1"]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=20000);p.locator('[data-hc-preview=share]').click();expect(p.locator('#hc-preview')).to_be_visible();t=p.locator('#hc-preview pre').inner_text();assert not any(x in t for x in ['架空顧客','架空担当','00000000000','カット','カラー']);today=p.evaluate('DPRO_HAIR.utils.todayISO()');assert today[:4]+'年'+str(int(today[5:7]))+'月'+str(int(today[8:]))+'日' in t;checks.append('share_today_privacy')
+           p.locator('[data-hc-close-preview]').click();p.locator('[data-hc-preview=print]').click();expect(p.locator('#hc-preview')).to_be_visible();assert '架空顧客' not in p.locator('#hc-preview pre').inner_text();checks.append('print_preview_privacy')
+           p.locator('[data-hc-close-preview]').click();p.set_viewport_size({'width':390,'height':844});p.locator('[data-hc-mode=month]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);assert p.locator('.hc-month').evaluate('e=>e.scrollWidth<=e.clientWidth+2');p.locator('#hairCalendar').screenshot(path=str(qa/'mobile.png'));checks.append('mobile_month')
+           p.set_viewport_size({'width':1440,'height':1000});p.locator('[data-hc-list]').click();expect(p.locator('[data-view-panel=reservations]')).to_be_visible(timeout=15000);expect(p.locator('#reservationPageList')).to_contain_text('架空顧客QA氏名');checks.append('existing_reservation_list')
+           p.locator('[data-view=calendar]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);p.locator('#hairCalendar').screenshot(path=str(qa/'desktop.png'));p.locator('#topAdminCodeClear').click();expect(p.locator('[data-view-panel=today]')).to_be_visible();assert p.locator('#hairCalendar').inner_text()=='';checks.append('disconnect_clears')
+           p.goto(base+'owner.html');expect(p.locator('[data-view=calendar]')).to_have_count(0);checks.append('normal_mode_unchanged')
+           p.evaluate("localStorage.setItem('dpro_hair_shop_code','qa_other_shop')");p.goto(base+'owner.html?demo=1');expect(p.locator('[data-view=calendar]')).to_have_count(0);checks.append('non_demo_shop_blocked')
+           p.evaluate("localStorage.removeItem('dpro_hair_shop_code')");p.goto(base+'owner-ipad.html?demo=1');expect(p.locator('#hcIpadOpen')).to_be_visible();checks.append('ipad_calendar_entry')
+           p.locator('#adminCode').fill('1234');p.locator('#adminConnect').click();expect(p.locator('#adminState')).to_contain_text('接続しました',timeout=20000);expect(p.locator('#noticeText')).to_contain_text('受付状況を更新しました',timeout=20000);checks.append('ipad_auth')
+           p.locator('#hcIpadOpen').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);expect(p.locator('.hc-day').first).to_contain_text('2件');checks.append('ipad_month')
+           p.locator('[data-hc-mode=day]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);expect(p.locator('.hc-position')).to_have_count(2);checks.append('ipad_day')
+           p.locator('[data-hc-list]').click();expect(p.locator('#hairCalendar')).to_be_hidden();checks.append('ipad_list_return')
+           p.locator('#hcIpadOpen').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);p.locator('#adminClear').click();expect(p.locator('#hairCalendar')).to_be_hidden();assert p.locator('#hairCalendar').inner_text()=='';checks.append('ipad_disconnect')
+           assert not bad,bad;assert all(x['shop']=='dpro_hair_demo' and x['code_ok'] for x in requests),requests;assert not errors,errors;checks+=['zero_write_requests','demo_shop_only','no_uncaught_errors'];b.close()
+          server.shutdown();result={'checks':checks,'passed':len(checks),'mock_get_requests':len(requests),'real_api_calls':0,'write_requests':len(bad),'note':'mock API on real owner source; not live server authentication'};(qa/'RESULT.json').write_text(json.dumps(result,ensure_ascii=False,indent=2));print(json.dumps(result,ensure_ascii=False))
+          DPRO_SOURCE
+          cat > "$tmp/live.py" <<'DPRO_SOURCE'
+          import json,urllib.request,urllib.parse,urllib.error
+          from datetime import datetime,timedelta
+          from zoneinfo import ZoneInfo
+          from pathlib import Path
+          base='https://dpro-hair-salon-line-api.dpromstk2000.workers.dev'
+          checks=[]
+          def req(path,params={},code=None):
+              u=base+path+('?' + urllib.parse.urlencode(params) if params else '')
+              headers={'Accept':'application/json','Origin':'https://dpromstk2000-lab.github.io'}
+              if code is not None:headers['X-Admin-Code']=code
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(u,headers=headers,method='GET'),timeout=60) as r:return r.status,json.loads(r.read()),dict(r.headers)
+              except urllib.error.HTTPError as e:
+                  try:p=json.loads(e.read())
+                  except:p={}
+                  return e.code,p,dict(e.headers)
+          def check(name,cond):
+              assert cond,name
+              checks.append(name);print('PASS '+name,flush=True)
+          shop='dpro_hair_demo';today=datetime.now(ZoneInfo('Asia/Tokyo')).date();d=today.isoformat();first=today.replace(day=1);last=(first.replace(day=28)+timedelta(days=4)).replace(day=1)-timedelta(days=1)
+          status,p,h=req('/');check('live_r2_root',status==200 and p.get('calendar_version')=='HAIR-CALENDAR-R2')
+          status,p,h=req('/api/health',{'shop_code':shop});check('live_database_health',status==200 and p.get('ok') is True and p.get('database',{}).get('ok') is True and p.get('shop',{}).get('is_demo') is True)
+          params={'shop_code':shop,'from':d,'to':d}
+          status,p,h=req('/api/admin/calendar',params);check('live_no_code_rejected',status==401)
+          status,p,h=req('/api/admin/calendar',params,'qa-invalid-code');check('live_wrong_code_rejected',status==401)
+          status,p,h=req('/api/admin/calendar',{**params,'shop_code':'qa_nonexistent_contract_shop'},'1234');check('live_demo_cannot_non_demo',status in (401,403,503))
+          status,p,h=req('/api/admin/calendar',{**params,'to':(today+timedelta(days=42)).isoformat()},'1234');check('live_43_day_rejected',status==400)
+          status,p,h=req('/api/admin/calendar',params,'1234');check('live_demo_calendar_auth',status==200 and p.get('ok') is True and p.get('calendar_version')=='HAIR-CALENDAR-R2' and p.get('shop_code')==shop and p.get('from')==d and p.get('to')==d and isinstance(p.get('reservations'),list));daily=p['reservations'];check('live_no_store',any(k.lower()=='cache-control' and 'no-store' in v for k,v in h.items()))
+          status,p,h=req('/api/admin/today',{'shop_code':shop,'date':d},'1234');check('live_legacy_today',status==200 and p.get('shop',{}).get('shop_code')==shop and isinstance(p.get('reservations'),list));check('live_day_reservation_id_match',set(r['id'] for r in daily)==set(r['id'] for r in p['reservations']))
+          status,p,h=req('/api/admin/calendar',{'shop_code':shop,'from':first.isoformat(),'to':last.isoformat()},'1234');check('live_month_range',status==200 and p.get('from')==first.isoformat() and p.get('to')==last.isoformat() and isinstance(p.get('reservations'),list) and isinstance(p.get('business_hours'),list) and isinstance(p.get('special_days'),list));check('live_calendar_minimum_fields',all(set(r)<=set('id start_at end_at status customer assigned_staff requested_staff menu menu_set menu_names items'.split()) and set(r.get('customer') or {})<= {'id','full_name'} for r in p['reservations']))
+          status,p,h=req('/api/admin/settings',{'shop_code':shop},'1234');check('live_legacy_settings',status==200 and p.get('ok') is True)
+          status,p,h=req('/api/admin/staff',{'shop_code':shop},'1234');check('live_legacy_staff',status==200 and p.get('ok') is True)
+          # Do not log names, rows, IDs, tokens or private data.
+          Path('hair-calendar-qa').mkdir(exist_ok=True);Path('hair-calendar-qa/LIVE_RESULT.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'method':'GET only','business_writes':0},indent=2));print(json.dumps({'live_passed':len(checks),'checks':checks,'business_writes':0}),flush=True)
+          DPRO_SOURCE
+          python "$tmp/patch.py"
+          node --check hair-calendar.js
+          python "$tmp/qa.py"
+          python "$tmp/live.py"
+          git diff --check
+          test -z "$(git diff --name-only | grep -vE '^(owner.html|owner-ipad.html|hair-calendar.js)$' || true)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DPRO-HAIR-CALENDAR-R2-QA
+          path: hair-calendar-qa/
+          if-no-files-found: warn
+      - name: Commit verified R2 UI
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- owner.html owner-ipad.html hair-calendar.js
+          if ! git diff --cached --quiet; then git commit -m 'DPRO HAIR authenticated calendar R2'; git push origin HEAD:main; fi
+      - name: Request Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
