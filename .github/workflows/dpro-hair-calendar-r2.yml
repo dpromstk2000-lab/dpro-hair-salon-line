@@ -106,7 +106,15 @@ jobs:
           root=Path.cwd();qa=Path('hair-calendar-qa');qa.mkdir(exist_ok=True)
           server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(root)))
           threading.Thread(target=server.serve_forever,daemon=True).start();base=f'http://127.0.0.1:{server.server_port}/'
-          checks=[];requests=[];bad=[];errors=[]
+          class Evidence(list):
+           def save(self):
+            (qa/'UI_PROGRESS.json').write_text(json.dumps({'passed':len(self),'checks':self,'method':'mock GET only'},ensure_ascii=False,indent=2))
+           def append(self,x):
+            super().append(x);self.save();print('UI PASS '+x,flush=True)
+           def __iadd__(self,items):
+            for x in items:self.append(x)
+            return self
+          checks=Evidence();requests=[];bad=[];errors=[];checks.save()
           with sync_playwright() as pw:
            b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH') or None,args=['--no-sandbox']);ctx=b.new_context(viewport={'width':1440,'height':1000});p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)))
            def route(r):
@@ -138,7 +146,7 @@ jobs:
            p.goto(base+'owner.html?demo=1');expect(p.locator('[data-view=calendar]')).to_be_visible();checks.append('demo_nav')
            p.locator('[data-view=calendar]').click();expect(p.locator('#hairCalendar')).to_contain_text('未接続');checks.append('unauthenticated_blocked')
            p.locator('#topAdminCodeInput').fill('1234');p.locator('#topAdminCodeSave').click();expect(p.locator('#topAdminConnectionStatus')).to_contain_text('接続しました',timeout=12000);checks.append('existing_mock_auth')
-           expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);p.locator('[data-view=today]').click();n=sum(x['path']=='/api/admin/calendar' for x in requests);p.locator('[data-view=calendar]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);expect(p.locator('.hc-day').first).to_contain_text('2件');assert sum(x['path']=='/api/admin/calendar' for x in requests)-n==1;checks+=['month_counts','month_single_request']
+           expect(p.locator('[data-view-panel=today]')).to_be_visible(timeout=12000);n=sum(x['path']=='/api/admin/calendar' for x in requests);p.locator('[data-view=calendar]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);expect(p.locator('.hc-day').first).to_contain_text('2件');assert sum(x['path']=='/api/admin/calendar' for x in requests)-n==1;checks+=['month_counts','month_single_request']
            expect(p.locator('.hc-day').filter(has_text='定休日').first).to_be_visible();checks.append('closed_days')
            p.locator('#hc-staff').select_option('a');expect(p.locator('.hc-day').first).to_contain_text('1件');checks.append('staff_filter')
            p.locator('#hc-staff').select_option('all');p.locator('[data-hc-mode=week]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=20000);expect(p.locator('.hc-week > div')).to_have_count(7);checks.append('week')
@@ -166,35 +174,50 @@ jobs:
           from zoneinfo import ZoneInfo
           from pathlib import Path
           base='https://dpro-hair-salon-line-api.dpromstk2000.workers.dev'
-          checks=[]
+          checks=[];failures=[];responses=[];out=Path('hair-calendar-qa');out.mkdir(exist_ok=True)
+          def evidence():
+              (out/'LIVE_PROGRESS.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'failed':failures,'responses':responses,'method':'GET only','business_writes':0},indent=2))
           def req(path,params={},code=None):
               u=base+path+('?' + urllib.parse.urlencode(params) if params else '')
               headers={'Accept':'application/json','Origin':'https://dpromstk2000-lab.github.io'}
               if code is not None:headers['X-Admin-Code']=code
+              status=0;p={};h={};problem=None
               try:
-                  with urllib.request.urlopen(urllib.request.Request(u,headers=headers,method='GET'),timeout=60) as r:return r.status,json.loads(r.read()),dict(r.headers)
+                  with urllib.request.urlopen(urllib.request.Request(u,headers=headers,method='GET'),timeout=25) as r:
+                      status=r.status;h=dict(r.headers)
+                      try:p=json.loads(r.read())
+                      except (ValueError,UnicodeError):problem='NON_JSON'
               except urllib.error.HTTPError as e:
+                  status=e.code;h=dict(e.headers)
                   try:p=json.loads(e.read())
-                  except:p={}
-                  return e.code,p,dict(e.headers)
+                  except (ValueError,UnicodeError):problem='NON_JSON'
+              except (urllib.error.URLError,TimeoutError,OSError) as e:problem=type(e).__name__
+              if not isinstance(p,dict):p={};problem='NON_OBJECT'
+              error=p.get('error') if isinstance(p.get('error'),dict) else {}
+              safe=lambda v: str(v)[:100] if isinstance(v,(str,int,bool)) else None
+              response={'path':path,'status':status,'ok':p.get('ok') is True,'calendar_version':safe(p.get('calendar_version')),'error_code':safe(error.get('code')),'problem':problem,'content_type':next((v for k,v in h.items() if k.lower()=='content-type'),None)}
+              responses.append(response);print('LIVE RESPONSE '+json.dumps(response),flush=True);evidence()
+              return status,p,h
           def check(name,cond):
-              assert cond,name
-              checks.append(name);print('PASS '+name,flush=True);Path('hair-calendar-qa').mkdir(exist_ok=True);Path('hair-calendar-qa/LIVE_PROGRESS.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'method':'GET only'},indent=2))
+              if cond:checks.append(name);print('PASS '+name,flush=True)
+              else:failures.append(name);print('FAIL '+name,flush=True)
+              evidence()
           shop='dpro_hair_demo';today=datetime.now(ZoneInfo('Asia/Tokyo')).date();d=today.isoformat();first=today.replace(day=1);last=(first.replace(day=28)+timedelta(days=4)).replace(day=1)-timedelta(days=1)
           status,p,h=req('/');check('live_r2_root',status==200 and p.get('calendar_version')=='HAIR-CALENDAR-R2')
           status,p,h=req('/api/health',{'shop_code':shop});check('live_database_health',status==200 and p.get('ok') is True and p.get('database',{}).get('ok') is True and p.get('shop',{}).get('is_demo') is True)
           params={'shop_code':shop,'from':d,'to':d}
-          status,p,h=req('/api/admin/calendar',params);check('live_no_code_rejected',status==401)
-          status,p,h=req('/api/admin/calendar',params,'qa-invalid-code');check('live_wrong_code_rejected',status==401)
-          status,p,h=req('/api/admin/calendar',{**params,'shop_code':'qa_nonexistent_contract_shop'},'1234');check('live_demo_cannot_non_demo',status in (401,403,503))
+          status,p,h=req('/api/admin/calendar',params);check('live_no_code_rejected',status==401 and (p.get('error') or {}).get('code')=='ADMIN_UNAUTHORIZED')
+          status,p,h=req('/api/admin/calendar',params,'qa-invalid-code');check('live_wrong_code_rejected',status==401 and (p.get('error') or {}).get('code')=='ADMIN_UNAUTHORIZED')
+          status,p,h=req('/api/admin/calendar',{**params,'shop_code':'qa_nonexistent_contract_shop'},'1234');check('live_demo_cannot_non_demo',status in (401,403,503) and p.get('ok') is False and (p.get('error') or {}).get('code') in ('OWNER_AUTH_BINDING_REQUIRED','ADMIN_UNAUTHORIZED','SHOP_SCOPE_DENIED'))
           status,p,h=req('/api/admin/calendar',{**params,'to':(today+timedelta(days=42)).isoformat()},'1234');check('live_43_day_rejected',status==400)
-          status,p,h=req('/api/admin/calendar',params,'1234');check('live_demo_calendar_auth',status==200 and p.get('ok') is True and p.get('calendar_version')=='HAIR-CALENDAR-R2' and p.get('shop_code')==shop and p.get('from')==d and p.get('to')==d and isinstance(p.get('reservations'),list));daily=p['reservations'];check('live_no_store',any(k.lower()=='cache-control' and 'no-store' in v for k,v in h.items()))
-          status,p,h=req('/api/admin/today',{'shop_code':shop,'date':d},'1234');check('live_legacy_today',status==200 and p.get('shop',{}).get('shop_code')==shop and isinstance(p.get('reservations'),list));check('live_day_reservation_id_match',set(r['id'] for r in daily)==set(r['id'] for r in p['reservations']))
-          status,p,h=req('/api/admin/calendar',{'shop_code':shop,'from':first.isoformat(),'to':last.isoformat()},'1234');check('live_month_range',status==200 and p.get('from')==first.isoformat() and p.get('to')==last.isoformat() and isinstance(p.get('reservations'),list) and isinstance(p.get('business_hours'),list) and isinstance(p.get('special_days'),list));check('live_calendar_minimum_fields',all(set(r)<=set('id start_at end_at status customer assigned_staff requested_staff menu menu_set menu_names items'.split()) and set(r.get('customer') or {})<= {'id','full_name'} for r in p['reservations']))
+          status,p,h=req('/api/admin/calendar',params,'1234');check('live_demo_calendar_auth',status==200 and p.get('ok') is True and p.get('calendar_version')=='HAIR-CALENDAR-R2' and p.get('shop_code')==shop and p.get('from')==d and p.get('to')==d and isinstance(p.get('reservations'),list));daily=p.get('reservations');check('live_no_store',any(k.lower()=='cache-control' and 'no-store' in v for k,v in h.items()))
+          status,p,h=req('/api/admin/today',{'shop_code':shop,'date':d},'1234');check('live_legacy_today',status==200 and p.get('shop',{}).get('shop_code')==shop and isinstance(p.get('reservations'),list));check('live_day_reservation_id_match',isinstance(daily,list) and isinstance(p.get('reservations'),list) and set(r['id'] for r in daily)==set(r['id'] for r in p.get('reservations',[])))
+          status,p,h=req('/api/admin/calendar',{'shop_code':shop,'from':first.isoformat(),'to':last.isoformat()},'1234');check('live_month_range',status==200 and p.get('from')==first.isoformat() and p.get('to')==last.isoformat() and isinstance(p.get('reservations'),list) and isinstance(p.get('business_hours'),list) and isinstance(p.get('special_days'),list));check('live_calendar_minimum_fields',status==200 and isinstance(p.get('reservations'),list) and all(set(r)<=set('id start_at end_at status customer assigned_staff requested_staff menu menu_set menu_names items'.split()) and set(r.get('customer') or {})<= {'id','full_name'} for r in p.get('reservations',[])))
           status,p,h=req('/api/admin/settings',{'shop_code':shop},'1234');check('live_legacy_settings',status==200 and p.get('ok') is True)
           status,p,h=req('/api/admin/staff',{'shop_code':shop},'1234');check('live_legacy_staff',status==200 and p.get('ok') is True)
           # Do not log names, rows, IDs, tokens or private data.
-          Path('hair-calendar-qa').mkdir(exist_ok=True);Path('hair-calendar-qa/LIVE_RESULT.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'method':'GET only','business_writes':0},indent=2));print(json.dumps({'live_passed':len(checks),'checks':checks,'business_writes':0}),flush=True)
+          Path('hair-calendar-qa').mkdir(exist_ok=True);Path('hair-calendar-qa/LIVE_RESULT.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'method':'GET only','business_writes':0,'failed':failures,'responses':responses},indent=2));print(json.dumps({'live_passed':len(checks),'checks':checks,'failed':failures,'business_writes':0}),flush=True)
+          if failures:raise SystemExit(1)
           DPRO_SOURCE
           python "$tmp/patch.py"
           node --check hair-calendar.js
