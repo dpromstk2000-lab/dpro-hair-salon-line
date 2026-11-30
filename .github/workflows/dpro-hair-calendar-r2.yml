@@ -126,7 +126,7 @@ jobs:
              while cur<=date.fromisoformat(end):
               day=cur.isoformat()
               for item in rows:
-               r=dict(item);r['id']=item['id'].replace(d,day);r['start_at']=item['start_at'].replace(d,day);r['end_at']=item['end_at'].replace(d,day);ranged.append(r)
+               entry=dict(item);entry['id']=item['id'].replace(d,day);entry['start_at']=item['start_at'].replace(d,day);entry['end_at']=item['end_at'].replace(d,day);ranged.append(entry)
               cur+=timedelta(days=1)
              payload={'ok':True,'calendar_version':'HAIR-CALENDAR-R2','from':start,'to':end,'shop_code':'dpro_hair_demo','reservations':ranged,'business_hours':[{'weekday':i,'is_closed':i==3,'open_time':'10:00','close_time':'19:00'} for i in range(7)],'special_days':[]}
             elif u.path=='/api/admin/settings':payload={'ok':True,'business_hours':[{'weekday':i,'is_closed':i==3,'open_time':'10:00','close_time':'19:00'} for i in range(7)],'special_days':[],'settings':{}}
@@ -138,7 +138,7 @@ jobs:
            p.goto(base+'owner.html?demo=1');expect(p.locator('[data-view=calendar]')).to_be_visible();checks.append('demo_nav')
            p.locator('[data-view=calendar]').click();expect(p.locator('#hairCalendar')).to_contain_text('未接続');checks.append('unauthenticated_blocked')
            p.locator('#topAdminCodeInput').fill('1234');p.locator('#topAdminCodeSave').click();expect(p.locator('#topAdminConnectionStatus')).to_contain_text('接続しました',timeout=12000);checks.append('existing_mock_auth')
-           n=sum(x['path']=='/api/admin/calendar' for x in requests);p.locator('[data-view=calendar]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);expect(p.locator('.hc-day').first).to_contain_text('2件');assert sum(x['path']=='/api/admin/calendar' for x in requests)-n==1;checks+=['month_counts','month_single_request']
+           expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);p.locator('[data-view=today]').click();n=sum(x['path']=='/api/admin/calendar' for x in requests);p.locator('[data-view=calendar]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=30000);expect(p.locator('.hc-day').first).to_contain_text('2件');assert sum(x['path']=='/api/admin/calendar' for x in requests)-n==1;checks+=['month_counts','month_single_request']
            expect(p.locator('.hc-day').filter(has_text='定休日').first).to_be_visible();checks.append('closed_days')
            p.locator('#hc-staff').select_option('a');expect(p.locator('.hc-day').first).to_contain_text('1件');checks.append('staff_filter')
            p.locator('#hc-staff').select_option('all');p.locator('[data-hc-mode=week]').click();expect(p.locator('#hc-status')).to_contain_text('表示期間の取得完了',timeout=20000);expect(p.locator('.hc-week > div')).to_have_count(7);checks.append('week')
@@ -179,7 +179,7 @@ jobs:
                   return e.code,p,dict(e.headers)
           def check(name,cond):
               assert cond,name
-              checks.append(name);print('PASS '+name,flush=True)
+              checks.append(name);print('PASS '+name,flush=True);Path('hair-calendar-qa').mkdir(exist_ok=True);Path('hair-calendar-qa/LIVE_PROGRESS.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'method':'GET only'},indent=2))
           shop='dpro_hair_demo';today=datetime.now(ZoneInfo('Asia/Tokyo')).date();d=today.isoformat();first=today.replace(day=1);last=(first.replace(day=28)+timedelta(days=4)).replace(day=1)-timedelta(days=1)
           status,p,h=req('/');check('live_r2_root',status==200 and p.get('calendar_version')=='HAIR-CALENDAR-R2')
           status,p,h=req('/api/health',{'shop_code':shop});check('live_database_health',status==200 and p.get('ok') is True and p.get('database',{}).get('ok') is True and p.get('shop',{}).get('is_demo') is True)
@@ -198,8 +198,13 @@ jobs:
           DPRO_SOURCE
           python "$tmp/patch.py"
           node --check hair-calendar.js
-          python "$tmp/qa.py"
-          python "$tmp/live.py"
+          live_status=0
+          python "$tmp/live.py" || live_status=$?
+          ui_status=0
+          python "$tmp/qa.py" || ui_status=$?
+          echo "LIVE_STATUS=$live_status UI_STATUS=$ui_status"
+          test "$live_status" -eq 0
+          test "$ui_status" -eq 0
           git diff --check
           test -z "$(git diff --name-only | grep -vE '^(owner.html|owner-ipad.html|hair-calendar.js)$' || true)"
       - uses: actions/upload-artifact@v4
