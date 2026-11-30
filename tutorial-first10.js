@@ -5,7 +5,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "HAIR-R3-FIRST10-V1.1-STANDARD10-20260828";
+  const VERSION = "HAIR-R3-FIRST10-V1.1-SIDEBAR-GUIDE-20261130";
   const CONTRACT_URL = "R1_FIRST10_CONTRACT.json";
   const STORAGE_KEY = "dpro_hair_tutorial_first10_v2";
   const OWNER_ROUTE = "owner.html";
@@ -64,6 +64,7 @@
   function normalizedTargetSelectors(step) {
     const target = step?.target || {};
     return [
+      ...(step?.id === "F10-01" ? ["#dproGuideCenterLink"] : []),
       target.primary,
       ...(Array.isArray(target.secondary) ? target.secondary : []),
       ...(Array.isArray(target.fallback) ? target.fallback : [])
@@ -139,41 +140,9 @@
 
   function installOwnerEntryUI() {
     if (!isOwner()) return;
-    let launcher = q("#dproTutorialLauncher");
-    let guide = q("#dproGuideCenterLink");
-    if (!launcher) {
-      const host = q(".topbar__right") || q(".topbar") || document.body;
-      const wrap = document.createElement("div");
-      wrap.className = "dpro-tutorial-actions";
-      wrap.dataset.dproTutorialVersion = VERSION;
-
-      launcher = document.createElement("button");
-      launcher.type = "button";
-      launcher.id = "dproTutorialLauncher";
-      launcher.className = "dpro-tutorial-launcher";
-      launcher.textContent = "10分チュートリアル";
-      launcher.setAttribute("aria-haspopup", "dialog");
-      launcher.disabled = true;
-
-      guide = document.createElement("button");
-      guide.type = "button";
-      guide.id = "dproGuideCenterLink";
-      guide.className = "dpro-guide-center-link";
-      guide.dataset.r4Pending = "false";
-      guide.textContent = "操作ガイド";
-      guide.title = "DPRO 操作ガイドを開く";
-
-      wrap.append(launcher, guide);
-      host.append(wrap);
-    }
-
-    state.launcher = launcher;
-    state.guideLink = guide;
-    launcher.addEventListener("click", () => resumeOrStart());
-    guide?.addEventListener("click", () => {
-      const p = readProgress();
-      if (p?.status === "in_progress" && p.index === 9) writeProgress("in_progress", 9, GUIDE_ROUTE);
-    });
+    // One entry in the sidebar; replay/resume remains in Guide Center.
+    state.launcher = null;
+    state.guideLink = q("#dproGuideCenterLink");
   }
 
   function installToast() {
@@ -632,8 +601,7 @@
       if (p?.status === "in_progress") openTutorial({startAt: p.index});
       return;
     }
-    const p = readProgress();
-    if (isGuide() && p?.status === "in_progress" && p.index === 9) openTutorial({startAt: 9});
+    // Ordinary guide visits never open the tutorial. Explicit restart/resume only.
   }
 
   async function init() {
