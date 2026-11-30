@@ -39,6 +39,7 @@ jobs:
         #todayStats .stat__label,#analyticsStats .stat__label{display:block;width:100%;line-height:1.4;overflow-wrap:anywhere;font-size:.85rem;font-weight:850}
         #todayStats .stat__value,#analyticsStats .stat__value{display:block;margin:0;max-width:100%;font-size:2rem;line-height:1.12;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
         #todayStats .stat__sub,#analyticsStats .stat__sub{display:block;width:100%;margin:0;line-height:1.45;overflow-wrap:anywhere;font-size:.76rem}
+        #todayStats .stat:after,#analyticsStats .stat:after{right:0;top:0;width:44px;height:44px;border-radius:0 0 0 100%;pointer-events:none}
         #todayStats .stat:focus-visible{outline:3px solid var(--brand2);outline-offset:3px}
         @media(max-width:820px){#todayStats .stat,#analyticsStats .stat{padding:12px;min-height:116px}}
         </style>'''
@@ -100,7 +101,7 @@ jobs:
             def layout(selector):
                 return p.locator(selector+' .stat').evaluate_all('''cards=>cards.length===8&&cards.every(c=>{let a=c.querySelector('.stat__label').getBoundingClientRect(),b=c.querySelector('.stat__value').getBoundingClientRect(),d=c.querySelector('.stat__sub').getBoundingClientRect(),r=c.getBoundingClientRect();return a.bottom<=b.top+0.5&&b.bottom<=d.top+0.5&&d.bottom<=r.bottom&&[a,b,d].every(x=>x.left>=r.left&&x.right<=r.right+0.5)&&c.scrollWidth<=c.clientWidth+2})''')
             for width in [1920,1753,1440,1280,1024,820,390,320]:
-                p.set_viewport_size({'width':width,'height':900});assert layout('#todayStats'),f'card geometry {width}';checks.append(f'card_layout_{width}')
+                p.set_viewport_size({'width':width,'height':900});p.locator('#todayStats').evaluate('e=>Promise.all(e.closest(".view").getAnimations().map(a=>a.finished.catch(()=>{})))');assert layout('#todayStats'),f'card geometry {width}';checks.append(f'card_layout_{width}');print(f'PASS card_layout_{width}',flush=True)
             p.screenshot(path=str(out/'mobile.png'));p.set_viewport_size({'width':1753,'height':900});p.screenshot(path=str(out/'desktop.png'))
             date_text=p.locator('#businessDateLabel').inner_text()
             for filt,n in [('all',6),('reserved',1),('confirmed',1),('active_service',2),('payment_waiting',1),('cancel_requested',1),('overdue',1)]:
