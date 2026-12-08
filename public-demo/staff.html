@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ja">
+<head><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="dpro-public-demo" content="HAIR-R10C-PUBLIC-DEMO-ISOLATION-20261208"><script>(()=>{const u=new URL(location.href);const keep=new Set(['view','tutorial','guideTarget','v','rebook','demo','shop_code']);for(const k of [...u.searchParams.keys()])if(!keep.has(k))u.searchParams.delete(k);u.searchParams.set('demo','1');u.searchParams.set('shop_code','dpro_hair_demo');history.replaceState(null,'',u.toString());})();</script><style>.hair-public-demo-banner{position:relative;z-index:10;padding:8px 14px;background:#e8f2ec;color:#173f31;font:600 13px/1.55 system-ui,sans-serif;text-align:center;border-bottom:1px solid #b3c9bb}.hair-public-demo-banner a{color:#173f31;text-decoration:underline;margin-left:8px}#demoPrepareButton{display:none!important}</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123f34">
+<title>DPRO 美容室 LINE｜スタッフ施術｜公開操作デモ</title>
+<meta name="description" content="DPRO美容室のスタッフ施術・カルテ・写真・次回提案画面">
+<style>
+:root{
+  --bg:#edf3ef;--surface:#fff;--surface2:#f7faf8;--ink:#17241e;--muted:#65746c;--line:#d4e0da;
+  --brand:#123f34;--brand2:#28705b;--brandSoft:#e7f3ed;--gold:#ad7a2c;--goldSoft:#fbf2de;
+  --ok:#167045;--okSoft:#e9f7ef;--warn:#956000;--warnSoft:#fff4dc;--err:#b42318;--errSoft:#fff0ee;
+  --info:#275fa4;--infoSoft:#eef4ff;--shadow:0 12px 36px rgba(18,56,43,.09);--radius:18px;
+}
+*{box-sizing:border-box}html{font-size:16px;scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(circle at 100% 0,rgba(40,112,91,.09),transparent 32rem),var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;line-height:1.55}
+body.modal-open{overflow:hidden}button,input,select,textarea{font:inherit}button{color:inherit}a{color:inherit}[hidden]{display:none!important}
+.topbar{position:sticky;top:0;z-index:80;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:76px;padding:11px 16px;border-bottom:1px solid var(--line);background:rgba(248,251,249,.95);backdrop-filter:blur(14px)}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}.logo{display:grid;place-items:center;width:45px;height:45px;border-radius:14px;background:linear-gradient(145deg,var(--brand),var(--brand2));color:#fff;font-weight:950}.eyebrow{color:var(--brand2);font-size:.66rem;font-weight:950;letter-spacing:.09em}.title{font-size:1.3rem;font-weight:950;white-space:nowrap}
+.top-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.date-chip{min-height:42px;padding:8px 11px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--brand);font-size:.76rem;font-weight:900}
+.admin-box{display:grid;gap:3px}.admin-form{display:flex;gap:6px;padding:5px;border:1px solid #d7c69c;border-radius:11px;background:#fffaf0}.admin-form input{width:112px;min-height:36px;padding:7px 9px;border:1px solid #cab88c;border-radius:8px;background:#fff;outline:none}.admin-state{color:var(--muted);font-size:.66rem;font-weight:850;text-align:right}.admin-state[data-state=success]{color:var(--ok)}.admin-state[data-state=error]{color:var(--err)}.admin-state[data-state=checking]{color:var(--warn)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px 13px;border:1px solid transparent;border-radius:10px;background:#fff;cursor:pointer;text-decoration:none;font-size:.77rem;font-weight:900}.btn:disabled{opacity:.45;cursor:not-allowed}.btn.primary{background:var(--brand);color:#fff}.btn.gold{background:var(--gold);color:#fff}.btn.soft{border-color:#c7d9d0;background:var(--brandSoft);color:var(--brand)}.btn.outline{border-color:#c8d5cf;background:#fff;color:var(--brand)}.btn.danger{border-color:#e4b4ad;background:#fff;color:var(--err)}.btn.warning{border-color:#e1c681;background:var(--warnSoft);color:var(--warn)}.btn.small{min-height:34px;padding:5px 9px;font-size:.7rem}.btn.wide{width:100%}
+.layout{display:grid;grid-template-columns:310px minmax(0,1fr);gap:16px;max-width:1680px;margin:auto;padding:16px}.rail{position:sticky;top:92px;align-self:start;display:grid;gap:12px;max-height:calc(100vh - 108px)}.card{min-width:0;padding:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}.rail-card{padding:15px}.rail-card.dark{border:0;background:linear-gradient(145deg,#112820,#174b3d 65%,#28705b);color:#fff}.rail-title{font-size:.93rem;font-weight:950}.help{margin-top:3px;color:var(--muted);font-size:.73rem}.dark .help{color:rgba(255,255,255,.65)}
+.field{min-width:0}.label{display:block;margin-bottom:5px;color:#34443c;font-size:.75rem;font-weight:900}.input,.select,.textarea{width:100%;border:1px solid #bdccc4;border-radius:10px;background:#fff;color:var(--ink);outline:none}.input,.select{min-height:43px;padding:8px 10px}.textarea{min-height:92px;padding:10px;resize:vertical}.input:focus,.select:focus,.textarea:focus{border-color:var(--brand2);box-shadow:0 0 0 4px rgba(40,112,91,.1)}.dark .select{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.12);color:#fff}.dark .select option{color:var(--ink);background:#fff}
+.scope{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}.scope button{min-height:38px;border:1px solid rgba(255,255,255,.2);border-radius:9px;background:rgba(255,255,255,.07);color:rgba(255,255,255,.75);cursor:pointer;font-size:.73rem;font-weight:900}.scope button[aria-pressed=true]{background:#fff;color:var(--brand)}
+.date-row{display:grid;grid-template-columns:1fr auto;gap:7px;margin-top:9px}.reservation-list{display:grid;gap:8px;margin-top:10px;max-height:calc(100vh - 410px);overflow:auto}.reservation-button{width:100%;padding:10px;border:1px solid var(--line);border-radius:11px;background:#fff;cursor:pointer;text-align:left}.reservation-button[aria-current=true]{border-color:var(--brand2);background:var(--brandSoft);box-shadow:0 0 0 3px rgba(40,112,91,.09)}.reservation-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.reservation-time{color:var(--brand);font-weight:950}.reservation-name{margin-top:3px;font-weight:950}.reservation-meta{margin-top:2px;color:var(--muted);font-size:.69rem}
+.notice{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin-bottom:13px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#fff}.notice[data-state=success]{border-color:#acd7be;background:var(--okSoft)}.notice[data-state=warning]{border-color:#e2ca8b;background:var(--warnSoft)}.notice[data-state=error]{border-color:#e4aea7;background:var(--errSoft)}.notice-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--brandSoft);color:var(--brand);font-weight:950}.notice-text{font-size:.78rem;font-weight:850}.notice-close{border:0;background:transparent;color:var(--muted);cursor:pointer;font-weight:950}
+.empty-hero{display:grid;min-height:560px;place-items:center;padding:30px;border:1px dashed #bdcdc5;border-radius:var(--radius);background:rgba(255,255,255,.68);text-align:center}.empty-icon{display:grid;place-items:center;width:80px;height:80px;margin:auto;border-radius:23px;background:var(--brandSoft);color:var(--brand);font-size:1.4rem;font-weight:950}.empty-hero h2{margin:14px 0 4px}.empty-hero p{margin:0;color:var(--muted)}
+.work{display:grid;gap:13px}.hero{overflow:hidden;padding:20px;border-radius:21px;background:linear-gradient(145deg,#112820,#174b3d 62%,#28705b);color:#fff;box-shadow:0 22px 56px rgba(8,34,25,.2)}.hero-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}.hero-eye{color:rgba(255,255,255,.62);font-size:.68rem;font-weight:950;letter-spacing:.08em}.hero-name{margin-top:4px;font-size:clamp(1.5rem,4vw,2.25rem);font-weight:950}.hero-meta{margin-top:4px;color:rgba(255,255,255,.72);font-size:.8rem}.hero-booking{min-width:285px;padding:12px 14px;border:1px solid rgba(255,255,255,.17);border-radius:13px;background:rgba(255,255,255,.1)}.hero-booking b{display:block;font-size:1.12rem}.hero-booking small{display:block;margin-top:3px;color:rgba(255,255,255,.7);font-size:.73rem}
+.flow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin-top:15px}.flow button{min-height:45px;padding:6px;border:1px solid rgba(255,255,255,.18);border-radius:9px;background:rgba(255,255,255,.07);color:rgba(255,255,255,.72);cursor:pointer;font-size:.69rem;font-weight:900}.flow button.current{background:#fff;color:var(--brand)}.flow button.past{background:rgba(255,255,255,.18);color:#fff}.flow button:disabled{opacity:.45;cursor:not-allowed}
+.alerts{display:grid;gap:8px}.alert{display:grid;grid-template-columns:auto 1fr;gap:9px;align-items:start;padding:11px 13px;border:1px solid #e3c789;border-left:5px solid var(--warn);border-radius:12px;background:var(--warnSoft)}.alert.danger{border-color:#e4b2aa;border-left-color:var(--err);background:var(--errSoft)}.alert-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#fff;font-weight:950}.alert h3{margin:0;font-size:.86rem}.alert p{margin:3px 0 0;color:#5a4b35;font-size:.75rem;white-space:pre-wrap}
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}.metric{padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}.metric small{display:block;color:var(--muted);font-size:.65rem;font-weight:850}.metric b{display:block;margin-top:3px;color:var(--brand);font-size:.83rem;overflow-wrap:anywhere}
+.tabs{display:flex;gap:7px;overflow:auto;padding:5px;border:1px solid var(--line);border-radius:13px;background:var(--surface2)}.tab{flex:0 0 auto;min-height:39px;padding:7px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer;font-size:.74rem;font-weight:900}.tab[aria-selected=true]{border-color:#bfd4c9;background:#fff;color:var(--brand);box-shadow:0 4px 13px rgba(20,58,47,.07)}.panel{display:none}.panel.active{display:block}
+.section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}.section-head h2,.section-head h3{margin:0}.section-head h2{font-size:1.18rem}.section-head h3{font-size:1rem}.badge{display:inline-flex;align-items:center;justify-content:center;min-height:26px;padding:3px 8px;border-radius:999px;background:var(--brandSoft);color:var(--brand);font-size:.67rem;font-weight:950;white-space:nowrap}.badge.ok{background:var(--okSoft);color:var(--ok)}.badge.warn{background:var(--warnSoft);color:var(--warn)}.badge.err{background:var(--errSoft);color:var(--err)}.badge.info{background:var(--infoSoft);color:var(--info)}
+.grid{display:grid;gap:11px}.two{grid-template-columns:repeat(2,minmax(0,1fr))}.three{grid-template-columns:repeat(3,minmax(0,1fr))}.full{grid-column:1/-1}.info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.info-box{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}.info-box small{display:block;color:var(--muted);font-size:.64rem;font-weight:850}.info-box b{display:block;margin-top:2px;font-size:.78rem;white-space:pre-wrap}.history{display:grid;gap:8px}.history-card{padding:11px;border:1px solid var(--line);border-radius:10px;background:#fff}.history-card small{display:block;color:var(--brand);font-size:.66rem;font-weight:950}.history-card h4{margin:3px 0 0;font-size:.81rem}.history-card p{margin:4px 0 0;color:#46564e;font-size:.72rem;white-space:pre-wrap}
+.service-checks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.check{display:flex;align-items:center;gap:7px;min-height:40px;padding:8px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:.72rem;font-weight:850}.check input{width:18px;height:18px;accent-color:var(--brand)}
+.actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px}.photo-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:9px;align-items:end}.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:11px}.photo{overflow:hidden;border:1px solid var(--line);border-radius:11px;background:#fff}.photo img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.photo-body{padding:8px}.photo-title{font-size:.71rem;font-weight:900}.photo-meta{margin-top:2px;color:var(--muted);font-size:.63rem}.message-box{min-height:155px;padding:13px;border:1px solid var(--line);border-radius:11px;background:var(--surface2);white-space:pre-wrap;font-size:.78rem}
+.empty,.loading{padding:22px 13px;border:1px dashed #bdccc4;border-radius:11px;background:#fbfcfb;color:var(--muted);text-align:center;font-size:.77rem;font-weight:750}.loading:before{content:"";display:inline-block;width:16px;height:16px;margin-right:7px;border:3px solid #d1ddd7;border-top-color:var(--brand);border-radius:50%;vertical-align:-4px;animation:spin .8s linear infinite}
+.mobile-action{position:fixed;left:0;right:0;bottom:0;z-index:70;display:none;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:9px max(12px,env(safe-area-inset-right)) calc(9px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border-top:1px solid var(--line);background:rgba(255,255,255,.96);backdrop-filter:blur(12px);box-shadow:0 -12px 35px rgba(16,50,38,.12)}.mobile-action .btn{min-height:50px}
+.modal{position:fixed;inset:0;z-index:200;display:none;place-items:center;padding:18px;background:rgba(7,24,17,.68);backdrop-filter:blur(7px)}.modal.open{display:grid}.modal-card{width:min(100%,490px);max-height:92vh;overflow:auto;padding:22px;border-radius:21px;background:#fff;box-shadow:0 28px 80px rgba(7,24,17,.28)}.modal-card h2{margin:0}.modal-card p{color:var(--muted)}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:1180px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.flow{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.rail{position:static;max-height:none}.reservation-list{max-height:310px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.mobile-action{display:grid}.work{padding-bottom:75px}}
+@media(max-width:640px){.topbar{align-items:flex-start;flex-direction:column}.top-actions{width:100%;justify-content:flex-start}.admin-box{width:100%}.admin-form{width:100%}.admin-form input{flex:1;width:auto}.layout{padding:11px}.two,.three,.info-grid,.photo-tools{grid-template-columns:1fr}.service-checks{grid-template-columns:repeat(2,minmax(0,1fr))}.photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-booking{min-width:0;width:100%}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* DPRO-SYSTEMS-10 HAIR OPERATION DEMO */
+.hair-operation-demo-banner{
+  width:min(1480px,calc(100% - 24px));
+  margin:14px auto 0;
+  padding:14px 16px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  color:#17352b;
+  border:1px solid #bedbd0;
+  border-radius:16px;
+  background:
+    radial-gradient(circle at 92% 0,rgba(173,122,44,.13),transparent 31%),
+    linear-gradient(135deg,#fff,#eef7f3);
+  box-shadow:0 11px 28px rgba(21,63,52,.09);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
+}
+.hair-operation-demo-copy{min-width:0;display:flex;flex-direction:column}
+.hair-operation-demo-copy small{color:#28705b;font-size:9px;font-weight:1000;letter-spacing:.14em}
+.hair-operation-demo-copy strong{margin-top:3px;font-size:15px;line-height:1.45}
+.hair-operation-demo-copy span{margin-top:3px;color:#61766e;font-size:10px;font-weight:760;line-height:1.6}
+.hair-operation-demo-actions{flex:0 0 auto;display:flex;gap:7px;flex-wrap:wrap}
+.hair-operation-demo-actions a{
+  min-height:38px;display:inline-flex;align-items:center;justify-content:center;padding:7px 12px;
+  color:#fff!important;border:0!important;border-radius:999px;background:#153f34!important;
+  text-decoration:none!important;font-size:9px;font-weight:950;box-shadow:0 7px 17px rgba(21,63,52,.17)
+}
+.hair-operation-demo-actions a:last-child{color:#153f34!important;border:1px solid #bedbd0!important;background:#e8f3ee!important;box-shadow:none}
+body.hair-operation-demo-page #sidebarVersion{font-size:0!important}
+body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION DEMO";font-size:.66rem}
+@media(min-width:881px){
+  body.hair-operation-owner .hair-operation-demo-banner{
+    width:calc(100% - var(--sidebar) - 24px);
+    margin-left:calc(var(--sidebar) + 12px);
+    margin-right:12px
+  }
+}
+@media(max-width:700px){
+  .hair-operation-demo-banner{align-items:flex-start;flex-direction:column}
+  .hair-operation-demo-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}
+}
+@media(max-width:410px){.hair-operation-demo-actions{grid-template-columns:1fr}}
+@media print{.hair-operation-demo-banner{display:none!important}}
+@media(max-width:360px){.top-actions,.admin-box,.admin-form{min-width:0}.admin-form{max-width:100%}.admin-form input{min-width:0;width:0}.admin-form .btn{flex:0 0 auto}.admin-state{max-width:100%;overflow-wrap:anywhere}}
+</style>
+
+<meta name="robots" content="noindex,nofollow,noarchive">
+<link rel="canonical" href="https://dpro-shop.com/systems/hair">
+</head>
+<body class="hair-operation-demo-page hair-operation-staff"><div class="hair-public-demo-banner" role="note">美容室専用・公開DEMO（閲覧専用）｜管理・スタッフコード1234｜実在情報・実写真の入力禁止。登録・変更・初期化はできません。<a href="demo-guide.html?demo=1">DEMO案内</a></div>
+<section class="hair-operation-demo-banner" aria-label="公開操作デモの案内">
+  <div class="hair-operation-demo-copy">
+    <small>PUBLIC OPERATION DEMO</small>
+    <strong>これはDPRO 美容室 LINEの公開操作デモです</strong>
+    <span>実在する氏名・電話番号・施術情報・写真は使用しないでください。スタッフ用デモコードは1234です。</span>
+  </div>
+  <div class="hair-operation-demo-actions">
+    <a href="demo-guide.html">公開デモ画面一覧</a>
+    <a href="https://dpro-shop.com/systems/hair">公式の機能説明</a>
+  </div>
+</section>
+
+<header class="topbar">
+  <div class="brand"><div class="logo">DP</div><div><div class="eyebrow">PUBLIC OPERATION DEMO</div><div class="title">スタッフ施術</div></div></div>
+  <div class="top-actions">
+    <div class="date-chip" id="headerDate">—</div>
+    <div class="admin-box">
+      <form class="admin-form" id="adminForm" autocomplete="off">
+        <input id="adminCode" name="staff_code" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="スタッフコード">
+        <button class="btn gold small" id="adminConnect" type="submit">接続</button>
+        <button class="btn danger small" id="adminClear" type="button">接続解除</button>
+      </form>
+      <div class="admin-state" id="adminState" data-state="idle">未接続です。</div>
+    </div>
+    <button class="btn outline" id="refreshButton" type="button">↻ 再読込</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="rail">
+    <section class="card rail-card dark">
+      <div class="rail-title">担当スタッフ</div>
+      <div class="help">自分の予約だけを優先表示します。</div>
+      <select class="select" id="staffSelect"></select>
+      <div class="scope">
+        <button type="button" data-scope="mine" aria-pressed="true">自分の予約</button>
+        <button type="button" data-scope="all" aria-pressed="false">全予約</button>
+      </div>
+    </section>
+    <section class="card rail-card">
+      <div class="rail-title">表示日</div>
+      <div class="date-row">
+        <input class="input" id="workDate" type="date">
+        <button class="btn soft small" id="todayButton" type="button">今日</button>
+      </div>
+      <div class="reservation-list" id="reservationList"><div class="empty">スタッフコードで接続してください。</div></div>
+    </section>
+  </aside>
+
+  <main>
+    <div class="notice" id="notice" hidden data-state="info"><span class="notice-icon" id="noticeIcon">i</span><span class="notice-text" id="noticeText"></span><button class="notice-close" id="noticeClose" type="button">×</button></div>
+
+    <section class="empty-hero" id="emptyView">
+      <div><div class="empty-icon">施術</div><h2>予約を選択してください</h2><p>左側から本日の担当予約を選ぶと、前回カルテと施術入力が開きます。</p></div>
+    </section>
+
+    <section class="work" id="workView" hidden>
+      <div class="hero">
+        <div class="hero-row">
+          <div><div class="hero-eye">CURRENT CUSTOMER</div><div class="hero-name" id="customerName">—</div><div class="hero-meta" id="customerMeta">—</div></div>
+          <div class="hero-booking"><b id="bookingTime">—</b><small id="bookingMeta">—</small></div>
+        </div>
+        <div class="flow" id="statusFlow"></div>
+      </div>
+
+      <div class="alerts" id="warningList"></div>
+      <div class="metrics" id="metrics"></div>
+
+      <div class="tabs">
+        <button class="tab" data-tab="check" aria-selected="true" type="button">施術前確認</button>
+        <button class="tab" data-tab="carte" aria-selected="false" type="button">施術カルテ</button>
+        <button class="tab" data-tab="formula" aria-selected="false" type="button">カラー・薬剤</button>
+        <button class="tab" data-tab="photos" aria-selected="false" type="button">写真</button>
+        <button class="tab" data-tab="next" aria-selected="false" type="button">次回提案</button>
+      </div>
+
+      <section class="panel active" id="panel-check">
+        <div class="grid two">
+          <div class="card"><div class="section-head"><div><h2>今回の予約</h2><div class="help">予約時の相談・注意事項</div></div><span class="badge" id="statusBadge">—</span></div><div class="info-grid" id="reservationInfo"></div><div class="actions"><button class="btn soft" id="copyPhoneButton" type="button">電話番号をコピー</button><button class="btn outline" id="saveInternalButton" type="button">内部メモを保存</button></div><div class="field"><label class="label" for="internalNote">店舗内部メモ</label><textarea class="textarea" id="internalNote"></textarea></div></div>
+          <div class="card"><div class="section-head"><div><h2>前回カルテ</h2><div class="help">必要な情報だけを先に確認</div></div></div><div class="history" id="latestHistory"></div></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-carte">
+        <div class="card">
+          <div class="section-head"><div><h2>施術カルテ</h2><div class="help">施術内容と次回への引き継ぎをまとめて保存します。</div></div><span class="badge info" id="hairRecordBadge">新規カルテ</span></div>
+          <div class="service-checks" id="serviceChecks">
+            <label class="check"><input type="checkbox" value="cut">カット</label><label class="check"><input type="checkbox" value="color">カラー</label><label class="check"><input type="checkbox" value="perm">パーマ</label><label class="check"><input type="checkbox" value="straightening">縮毛矯正</label><label class="check"><input type="checkbox" value="treatment">トリートメント</label><label class="check"><input type="checkbox" value="headspa">ヘッドスパ</label><label class="check"><input type="checkbox" value="set">セット</label><label class="check"><input type="checkbox" value="other">その他</label>
+          </div>
+          <div class="grid three" style="margin-top:11px">
+            <div class="field"><label class="label">髪質</label><input class="input" id="hairQuality"></div>
+            <div class="field"><label class="label">毛量</label><input class="input" id="hairAmount"></div>
+            <div class="field"><label class="label">太さ</label><input class="input" id="hairThickness"></div>
+            <div class="field"><label class="label">クセ</label><input class="input" id="hairCurl"></div>
+            <div class="field"><label class="label">ダメージ</label><input class="input" id="hairDamage"></div>
+            <div class="field"><label class="label">頭皮状態</label><input class="input" id="scalpCondition"></div>
+            <div class="field full"><label class="label">アレルギー・薬剤注意</label><textarea class="textarea" id="allergyAttention"></textarea></div>
+            <div class="field full"><label class="label">施術内容・仕上がり</label><textarea class="textarea" id="serviceSummary"></textarea></div>
+            <div class="field"><label class="label">次回来店目安日</label><input class="input" id="nextVisitDate" type="date"></div>
+            <div class="field"><label class="label">次回までの週数</label><input class="input" id="nextVisitWeeks" type="number" min="1" max="52"></div>
+            <div class="field"><label class="label">次回注意事項</label><textarea class="textarea" id="nextAttention"></textarea></div>
+            <div class="field"><label class="label">ホームケア</label><textarea class="textarea" id="homecareNote"></textarea></div>
+            <div class="field"><label class="label">店販提案</label><textarea class="textarea" id="retailRecommendation"></textarea></div>
+            <div class="field"><label class="label">お客様向け施術概要</label><textarea class="textarea" id="customerVisibleSummary"></textarea></div>
+          </div>
+          <div class="actions"><button class="btn outline" id="clearHairButton" type="button">入力をクリア</button><button class="btn primary" id="saveHairButton" type="button">施術カルテを保存</button></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-formula">
+        <div class="card">
+          <div class="section-head"><div><h2>カラー・薬剤履歴</h2><div class="help">カラー・パーマ・縮毛矯正を同じ入力画面で保存します。</div></div></div>
+          <div class="grid three">
+            <div class="field"><label class="label">種類</label><select class="select" id="formulaType"><option value="color">カラー</option><option value="perm">パーマ</option><option value="straightening">縮毛矯正</option></select></div>
+            <div class="field"><label class="label">明度・対象部位</label><input class="input" id="formulaTarget"></div>
+            <div class="field"><label class="label">色味・設定</label><input class="input" id="formulaTone"></div>
+            <div class="field"><label class="label">放置時間</label><input class="input" id="formulaMinutes" type="number" min="0" max="240"></div>
+            <div class="field full"><label class="label">配合・薬剤・工程</label><textarea class="textarea" id="formulaText"></textarea></div>
+            <div class="field"><label class="label">仕上がり</label><textarea class="textarea" id="formulaResult"></textarea></div>
+            <div class="field"><label class="label">次回調整・注意</label><textarea class="textarea" id="formulaNext"></textarea></div>
+          </div>
+          <div class="actions"><button class="btn primary" id="saveFormulaButton" type="button">薬剤履歴を保存</button></div>
+          <div class="history" id="formulaHistory" style="margin-top:13px"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-photos">
+        <div class="card">
+          <div class="section-head"><div><h2>Before／After写真</h2><div class="help">顧客同意を確認してから登録します。</div></div><span class="badge" id="photoConsentBadge">同意未確認</span></div>
+          <div class="photo-tools">
+            <div class="field"><label class="label">写真</label><input class="input" id="photoFile" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></div>
+            <div class="field"><label class="label">種類</label><select class="select" id="photoType"><option value="before">Before</option><option value="after">After</option><option value="detail">薬剤・詳細</option><option value="other">その他</option></select></div>
+            <button class="btn primary" id="uploadPhotoButton" type="button">写真を登録</button>
+          </div>
+          <div class="grid two" style="margin-top:9px">
+            <div class="field"><label class="label">撮影部位</label><select class="select" id="captureArea"><option value="">未指定</option><option value="front">正面</option><option value="back">後ろ</option><option value="left">左</option><option value="right">右</option><option value="top">上</option><option value="detail">接写・詳細</option><option value="other">その他</option></select></div>
+            <div class="field"><label class="label">説明</label><input class="input" id="photoCaption"></div>
+          </div>
+          <label class="check" style="margin-top:9px"><input type="checkbox" id="photoCustomerVisible" checked>お客様の会員ページに表示可能</label>
+          <div class="photo-grid" id="photoGrid"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-next">
+        <div class="grid two">
+          <div class="card">
+            <div class="section-head"><div><h2>次回来店提案</h2><div class="help">おすすめ時期・ホームケア・商品提案を登録します。</div></div></div>
+            <div class="grid two">
+              <div class="field"><label class="label">おすすめ開始日</label><input class="input" id="proposalFrom" type="date"></div>
+              <div class="field"><label class="label">おすすめ終了日</label><input class="input" id="proposalTo" type="date"></div>
+              <div class="field"><label class="label">目安週数</label><input class="input" id="proposalWeeks" type="number" min="1" max="104"></div>
+              <div class="field"><label class="label">おすすめメニュー</label><select class="select" id="proposalMenu"><option value="">未指定</option></select></div>
+              <div class="field"><label class="label">ホームケア</label><textarea class="textarea" id="proposalHomecare"></textarea></div>
+              <div class="field"><label class="label">おすすめ商品</label><input class="input" id="proposalProduct"></div>
+              <div class="field full"><label class="label">お客様へ伝える内容</label><textarea class="textarea" id="proposalSummary"></textarea></div>
+            </div>
+            <label class="check" style="margin-top:9px"><input type="checkbox" id="proposalCreateFollow" checked>フォロー対象も作成</label>
+            <div class="actions"><button class="btn primary" id="saveProposalButton" type="button">次回提案を保存</button></div>
+          </div>
+          <div class="card">
+            <div class="section-head"><div><h2>施術後LINE文面</h2><div class="help">内容を確認し、LINE公式アカウントへ貼り付けます。</div></div></div>
+            <div class="message-box" id="messagePreview">カルテ・次回来店目安を入力すると文面を作成できます。</div>
+            <div class="actions"><button class="btn soft" id="createMessageButton" type="button">文面を作成</button><button class="btn gold" id="copyMessageButton" type="button">文章コピー</button></div>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+</div>
+
+<div class="mobile-action" id="mobileAction" hidden><button class="btn primary" id="mobileNextButton" type="button">次の状態へ</button><button class="btn outline" id="mobileCarteButton" type="button">カルテ</button></div>
+
+<div class="modal" id="confirmModal" aria-hidden="true"><div class="modal-card"><h2 id="confirmTitle">確認</h2><p id="confirmText">処理を実行しますか？</p><div class="modal-actions"><button class="btn outline" id="confirmCancel" type="button">戻る</button><button class="btn primary" id="confirmOk" type="button">実行する</button></div></div></div>
+
+<script src="./config.js?v=r10c-public-demo-20261208"></script>
+<script>
+(()=>{
+"use strict";
+const VERSION="HAIR-NEXT-7-R1-STAFF-WORKFLOW-20260722";
+const READY_STAFF_SCOPE_VERSION="HAIR-PRODUCT-READY-STAFF-SCOPE-20260822";
+const PARAMS=new URLSearchParams(location.search);
+const DEMO_MODE=PARAMS.get("demo")==="1";
+const INITIAL_RESERVATION_ID=PARAMS.get("reservation_id")||"";
+const STORAGE_STAFF="dpro_hair_public_demo_next7_staff_id";
+const STORAGE_SCOPE="dpro_hair_public_demo_next7_staff_scope";
+const FLOW=["reserved","confirmed","arrived","in_service","finishing","payment_waiting","completed"];
+const S={staff:[],menus:[],day:null,staffId:"",scope:"mine",access:null,reservation:null,detail:null,hairRecordId:"",confirmAction:null,message:"",loading:false};
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const C=()=>window.DPRO_HAIR;
+const e=v=>C()?.utils?.escapeHtml(v??"")??String(v??"");
+const fmtD=v=>C().utils.formatDate(v,{weekday:"short",fallback:"—"});
+const fmtT=v=>C().utils.formatTime(v,{fallback:"—"});
+const fmtDT=v=>C().utils.formatDateTime(v,{fallback:"—"});
+const today=()=>C().utils.todayISO();
+const endpoint=k=>C().config.ENDPOINTS[k];
+function notify(message,type="info"){const icons={info:"i",success:"✓",warning:"!",error:"×"};$("#notice").hidden=false;$("#notice").dataset.state=type;$("#noticeIcon").textContent=icons[type]||"i";$("#noticeText").textContent=message}
+function errorMessage(error){return C()?.utils?.errorMessage(error,"処理に失敗しました。")||error?.message||"処理に失敗しました。"}
+function setAdminState(message,state="idle"){$("#adminState").textContent=message;$("#adminState").dataset.state=state}
+function currentStaff(){return S.staff.find(x=>x.id===S.staffId)||null}
+function staffName(r){return r?.assigned_staff?.display_name||r?.requested_staff?.display_name||"おまかせ"}
+function menuName(r){return r?.menu_set?.set_name||(r?.menu_names||[]).join("＋")||r?.menu?.menu_name||"メニュー未設定"}
+function badgeClass(status){if(status==="completed")return"ok";if(status==="cancel_requested"||status==="cancelled"||status==="no_show")return"err";if(["arrived","in_service","finishing","payment_waiting"].includes(status))return"info";return"warn"}
+function infoBox(label,value){return`<div class="info-box"><small>${e(label)}</small><b>${e(value||"—")}</b></div>`}
+function historyCard(date,title,text){return`<article class="history-card"><small>${e(fmtD(date))}</small><h4>${e(title)}</h4><p>${e(text||"記録あり")}</p></article>`}
+function openModal(id){const m=$("#"+id);m.classList.add("open");m.setAttribute("aria-hidden","false");document.body.classList.add("modal-open")}
+function closeModal(id){const m=$("#"+id);m.classList.remove("open");m.setAttribute("aria-hidden","true");document.body.classList.remove("modal-open")}
+function ask(title,text,action,options={}){$("#confirmTitle").textContent=title;$("#confirmText").textContent=text;$("#confirmOk").textContent=options.label||"実行する";$("#confirmOk").className=`btn ${options.danger?"danger":options.gold?"gold":"primary"}`;S.confirmAction=action;openModal("confirmModal")}
+async function connectAdmin(){const code=$("#adminCode").value.trim();if(!code){setAdminState("スタッフコードを入力してください。","error");return}const b=$("#adminConnect"),old=b.textContent;b.disabled=true;b.textContent="確認中...";setAdminState("スタッフ本人確認中です。","checking");try{const issued=await C().api.issueStaffSession(code);S.staffId=issued.session?.staff?.id||"";if(S.staffId)localStorage.setItem(STORAGE_STAFF,S.staffId);$("#adminCode").value="";setAdminState("スタッフとして接続しました。","success");await bootstrap()}catch(error){C().staff.clearSession();setAdminState("接続できません。スタッフコードを確認してください。","error");notify(errorMessage(error),"error")}finally{b.disabled=false;b.textContent=C().staff.hasSession()?"再接続":old}}
+function clearAdmin(){C().staff.clearSession();$("#adminCode").value="";setAdminState("スタッフ接続を解除しました。","idle");S.day=null;S.access=null;S.reservation=null;S.detail=null;$("#reservationList").innerHTML='<div class="empty">スタッフコードで接続してください。</div>';clearSelection();$("#adminCode").focus()}
+function setScope(scope){const ownOnly=S.access?.scope==="own_assigned_operate";S.scope=ownOnly?"mine":scope==="all"?"all":"mine";localStorage.setItem(STORAGE_SCOPE,S.scope);$$("[data-scope]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.scope===S.scope?"true":"false"));renderReservations()}
+function hasStaffPermission(name){return Array.isArray(S.access?.permissions)&&S.access.permissions.includes(name)}
+function applyStaffAccess(access){S.access=access||{};const all=$('[data-scope="all"]');const ownOnly=S.access.scope==="own_assigned_operate";if(all){all.hidden=ownOnly;all.disabled=ownOnly}if(ownOnly)S.scope="mine";const tabPermissions={carte:"carte",formula:"formula",photos:"photo",next:"next_proposal"};for(const[tab,permission]of Object.entries(tabPermissions)){const button=$(`[data-tab="${tab}"]`);if(button)button.hidden=!hasStaffPermission(permission)}const guarded={saveHairButton:"carte",saveFormulaButton:"formula",uploadPhotoButton:"photo",saveProposalButton:"next_proposal",copyMessageButton:"message_copy"};for(const[id,permission]of Object.entries(guarded)){const button=$("#"+id);if(button)button.disabled=!hasStaffPermission(permission)}const label=S.access.role?C().utils.staffRoleLabel(S.access.role):"スタッフ";setAdminState(`${label}権限で接続中`,"success")}
+function filteredRows(){const rows=S.day?.reservations||[];if(S.scope==="all")return rows;return rows.filter(r=>r.assigned_staff_id===S.staffId||r.requested_staff_id===S.staffId)}
+function renderStaff(){const saved=localStorage.getItem(STORAGE_STAFF)||"";if(!S.staffId)S.staffId=S.staff.some(x=>x.id===saved)?saved:S.staff[0]?.id||"";$("#staffSelect").innerHTML=S.staff.map(x=>`<option value="${e(x.id)}">${e(x.display_name)}</option>`).join("");$("#staffSelect").value=S.staffId}
+function renderReservations(){const rows=filteredRows();if(!rows.length){$("#reservationList").innerHTML=`<div class="empty">${S.scope==="mine"?"このスタッフの予約はありません。":"この日の予約はありません。"}</div>`;if(S.reservation&&!rows.some(r=>r.id===S.reservation.id))clearSelection();return}$("#reservationList").innerHTML=rows.map(r=>`<button class="reservation-button" type="button" data-reservation="${e(r.id)}" aria-current="${S.reservation?.id===r.id}"><div class="reservation-top"><span class="reservation-time">${e(fmtT(r.start_at))}</span><span class="badge ${badgeClass(r.status)}">${e(C().utils.statusLabel(r.status))}</span></div><div class="reservation-name">${e(r.customer?.full_name||"お客様")}</div><div class="reservation-meta">${e(menuName(r))}／${e(staffName(r))}</div></button>`).join("")}
+function clearSelection(){S.reservation=null;S.detail=null;S.hairRecordId="";$("#emptyView").hidden=false;$("#workView").hidden=true;$("#mobileAction").hidden=true}
+async function bootstrap(){if(S.loading||!C().staff.hasSession())return;S.loading=true;const b=$("#refreshButton"),old=b.textContent;b.disabled=true;b.textContent="更新中...";notify("スタッフ・予約情報を読み込んでいます。");try{const date=$("#workDate").value||today();const [st,me,day]=await Promise.all([C().api.staffGet(endpoint("ADMIN_STAFF")),C().api.staffGet(endpoint("ADMIN_MENUS")),C().api.staffGet(endpoint("ADMIN_DAY"),{date})]);S.access=st.access||day.access||{};applyStaffAccess(S.access);S.staff=(st.staff||[]).filter(x=>x.is_active!==false);S.menus=(me.menus||[]).filter(x=>x.is_active!==false);S.day=day;renderStaff();setScope(localStorage.getItem(STORAGE_SCOPE)||"mine");$("#headerDate").textContent=fmtD(date);if(S.reservation){const found=(day.reservations||[]).find(r=>r.id===S.reservation.id);if(found){S.reservation=found;await loadCustomer()}else clearSelection()}else if(INITIAL_RESERVATION_ID){const initial=(day.reservations||[]).find(r=>r.id===INITIAL_RESERVATION_ID);if(initial){S.reservation=initial;renderReservations();await loadCustomer()}}notify("スタッフ施術画面を更新しました。","success")}catch(error){if(error?.isUnauthorized){C().staff.clearSession();setAdminState("スタッフコードを再入力してください。","error")}notify(errorMessage(error),"error")}finally{S.loading=false;b.disabled=false;b.textContent=old}}
+async function selectReservation(id){const r=(S.day?.reservations||[]).find(x=>x.id===id);if(!r)return;S.reservation=r;renderReservations();await loadCustomer()}
+async function loadCustomer(){const r=S.reservation;if(!r?.customer_id)return;$("#emptyView").hidden=true;$("#workView").hidden=false;$("#mobileAction").hidden=false;notify(`${r.customer?.full_name||"お客様"}様のカルテを読み込んでいます。`);S.detail=await C().api.staffGet(endpoint("ADMIN_CUSTOMER_DETAIL"),{customer_id:r.customer_id});renderSelected();notify(`${r.customer?.full_name||"お客様"}様の施術画面を開きました。`,"success")}
+function renderSelected(){const r=S.reservation,d=S.detail,c=d.customer||r.customer||{},latest=d.hair_records?.[0]||{},proposal=d.next_visit_proposals?.[0]||{};$("#customerName").textContent=c.full_name||"お客様";$("#customerMeta").textContent=[c.customer_no,C().utils.formatPhone(c.phone),c.last_visit_date?`最終来店 ${fmtD(c.last_visit_date)}`:null].filter(Boolean).join(" ／ ");$("#bookingTime").textContent=`${fmtD(r.start_at)} ${fmtT(r.start_at)}`;$("#bookingMeta").textContent=[menuName(r),staffName(r),r.reservation_no].filter(Boolean).join(" ／ ");renderFlow();renderWarnings();$("#metrics").innerHTML=[["前回メニュー",d.reservations?.find(x=>x.status==="completed")?menuName(d.reservations.find(x=>x.status==="completed")):"未登録"],["最新カラー",d.color_records?.[0]?.tone||"未登録"],["ダメージ",latest.damage_level||"未登録"],["次回来店",proposal.recommended_from||latest.next_visit_date||"未登録"],["写真",`${d.photos?.length||0}枚`]].map(([l,v])=>`<div class="metric"><small>${e(l)}</small><b>${e(v)}</b></div>`).join("");$("#statusBadge").textContent=C().utils.statusLabel(r.status);$("#statusBadge").className=`badge ${badgeClass(r.status)}`;$("#reservationInfo").innerHTML=[["メニュー",menuName(r)],["担当",staffName(r)],["髪のお悩み",r.hair_concern||"なし"],["ご希望",r.customer_request||"なし"],["薬剤・頭皮注意",r.allergy_notice||"なし"],["電話番号",C().utils.formatPhone(c.phone)||"—"]].map(([l,v])=>infoBox(l,v)).join("");$("#internalNote").value=r.internal_note||"";renderLatest();prefillHair();renderFormulaHistory();renderPhotos();prefillProposal();updateMobile()}
+function renderWarnings(){const r=S.reservation,d=S.detail||{};const warnings=[];if(r.allergy_notice)warnings.push({danger:true,title:"予約時の薬剤・頭皮注意",text:r.allergy_notice});for(const n of d.notes||[]){if(["allergy","internal_attention","scalp"].includes(n.note_type))warnings.push({danger:n.note_type==="allergy",title:C().utils.safeText(n.note_type==="allergy"?"アレルギー・薬剤注意":n.note_type==="scalp"?"頭皮注意":"重要注意事項"),text:n.note_text})}const latest=d.hair_records?.[0];if(latest?.allergy_attention&&!warnings.some(x=>x.text===latest.allergy_attention))warnings.push({danger:true,title:"前回カルテの注意事項",text:latest.allergy_attention});$("#warningList").innerHTML=warnings.length?warnings.map(x=>`<div class="alert ${x.danger?"danger":""}"><span class="alert-icon">!</span><div><h3>${e(x.title)}</h3><p>${e(x.text)}</p></div></div>`).join(""):""}
+function renderFlow(){const status=S.reservation?.status,idx=FLOW.indexOf(status);$("#statusFlow").innerHTML=FLOW.map((st,i)=>`<button type="button" data-status="${st}" class="${st===status?"current":i<idx?"past":""}" ${["completed","cancelled","no_show","cancel_requested"].includes(status)?"disabled":""}>${e(C().utils.statusLabel(st))}</button>`).join("")}
+function renderLatest(){const d=S.detail||{},items=[];const hair=d.hair_records?.[0],color=d.color_records?.[0],perm=d.perm_records?.[0],straight=d.straightening_records?.[0];if(hair)items.push(historyCard(hair.service_date,"施術カルテ",[hair.service_summary,hair.hair_quality?`髪質：${hair.hair_quality}`:"",hair.damage_level?`ダメージ：${hair.damage_level}`:"",hair.next_attention?`次回：${hair.next_attention}`:""].filter(Boolean).join("\n")));if(color)items.push(historyCard(color.service_date,"カラー",[color.target_level,color.tone,color.root_formula,color.next_adjustment].filter(Boolean).join("\n")));if(perm)items.push(historyCard(perm.service_date,"パーマ",[perm.service_area,perm.chemical_note,perm.result_note].filter(Boolean).join("\n")));if(straight)items.push(historyCard(straight.service_date,"縮毛矯正",[straight.service_area,straight.chemical_note,straight.result_note].filter(Boolean).join("\n")));$("#latestHistory").innerHTML=items.length?items.join(""):'<div class="empty">過去の施術カルテはありません。</div>'}
+function currentHairRecord(){return(S.detail?.hair_records||[]).find(x=>x.reservation_id===S.reservation?.id)||null}
+function prefillHair(){const x=currentHairRecord();S.hairRecordId=x?.id||"";$("#hairRecordBadge").textContent=x?"保存済みカルテを更新":"新規カルテ";$("#hairRecordBadge").className=x?"badge ok":"badge info";$$('#serviceChecks input').forEach(i=>i.checked=Array.isArray(x?.service_types)&&x.service_types.includes(i.value));const values={hairQuality:x?.hair_quality,hairAmount:x?.hair_amount,hairThickness:x?.hair_thickness,hairCurl:x?.curl_level,hairDamage:x?.damage_level,scalpCondition:x?.scalp_condition,allergyAttention:x?.allergy_attention||S.reservation?.allergy_notice,serviceSummary:x?.service_summary,nextVisitDate:x?.next_visit_date,nextVisitWeeks:x?.next_visit_weeks,nextAttention:x?.next_attention,homecareNote:x?.homecare_note,retailRecommendation:x?.retail_recommendation,customerVisibleSummary:x?.customer_visible_summary};for(const[id,value]of Object.entries(values))$("#"+id).value=value??"";if(!x){const menu=menuName(S.reservation).toLowerCase();for(const[type,key]of[["カット","cut"],["カラー","color"],["パーマ","perm"],["縮毛","straightening"],["トリートメント","treatment"],["ヘッド","headspa"]])if(menu.includes(type)){$(`#serviceChecks input[value="${key}"]`).checked=true}}}
+function clearHair(){for(const id of["hairQuality","hairAmount","hairThickness","hairCurl","hairDamage","scalpCondition","serviceSummary","nextVisitDate","nextVisitWeeks","nextAttention","homecareNote","retailRecommendation","customerVisibleSummary"])$("#"+id).value="";$("#allergyAttention").value=S.reservation?.allergy_notice||""}
+async function saveHair(){const r=S.reservation,c=S.detail?.customer;if(!r||!c)return;if(!$("#serviceSummary").value.trim()&&!$("#customerVisibleSummary").value.trim()){notify("施術内容またはお客様向け施術概要を入力してください。","warning");return}const body={id:S.hairRecordId||undefined,customer_id:c.id,reservation_id:r.id,staff_id:S.staffId||r.assigned_staff_id||r.requested_staff_id||undefined,service_date:$("#workDate").value,service_types:$$('#serviceChecks input:checked').map(i=>i.value),hair_quality:$("#hairQuality").value.trim(),hair_amount:$("#hairAmount").value.trim(),hair_thickness:$("#hairThickness").value.trim(),curl_level:$("#hairCurl").value.trim(),damage_level:$("#hairDamage").value.trim(),scalp_condition:$("#scalpCondition").value.trim(),allergy_attention:$("#allergyAttention").value.trim(),customer_request:r.customer_request||"",service_summary:$("#serviceSummary").value.trim(),next_attention:$("#nextAttention").value.trim(),homecare_note:$("#homecareNote").value.trim(),retail_recommendation:$("#retailRecommendation").value.trim(),next_visit_date:$("#nextVisitDate").value||undefined,next_visit_weeks:$("#nextVisitWeeks").value||undefined,customer_visible_summary:$("#customerVisibleSummary").value.trim(),operated_by:currentStaff()?.display_name||"staff.html"};const b=$("#saveHairButton"),old=b.textContent;b.disabled=true;b.textContent="保存中...";try{const result=await C().api.staffPost(endpoint("ADMIN_HAIR_RECORD_SAVE"),body);S.hairRecordId=result.hair_record?.id||S.hairRecordId;notify(result.message||"施術カルテを保存しました。","success");await loadCustomer();switchTab("photos")}finally{b.disabled=false;b.textContent=old}}
+function renderFormulaHistory(){const d=S.detail||{},records=[...(d.color_records||[]).map(x=>({...x,type:"カラー",text:[x.target_level,x.tone,x.root_formula,x.result_note].filter(Boolean).join("\n")})),...(d.perm_records||[]).map(x=>({...x,type:"パーマ",text:[x.service_area,x.chemical_note,x.rod_setting,x.result_note].filter(Boolean).join("\n")})),...(d.straightening_records||[]).map(x=>({...x,type:"縮毛矯正",text:[x.service_area,x.chemical_note,x.iron_temperature,x.result_note].filter(Boolean).join("\n")}))].sort((a,b)=>String(b.service_date||"").localeCompare(String(a.service_date||"")));$("#formulaHistory").innerHTML=records.length?records.slice(0,8).map(x=>historyCard(x.service_date,x.type,x.text)).join(""):'<div class="empty">薬剤履歴はありません。</div>'}
+async function saveFormula(){const r=S.reservation,c=S.detail?.customer;if(!r||!c)return;if(!$("#formulaText").value.trim()){notify("配合・薬剤・工程を入力してください。","warning");return}const type=$("#formulaType").value,route=type==="color"?"ADMIN_COLOR_RECORD_SAVE":type==="perm"?"ADMIN_PERM_RECORD_SAVE":"ADMIN_STRAIGHTENING_RECORD_SAVE";const common={customer_id:c.id,hair_record_id:S.hairRecordId||undefined,reservation_id:r.id,staff_id:S.staffId||r.assigned_staff_id||undefined,service_date:$("#workDate").value,processing_minutes:$("#formulaMinutes").value||undefined,result_note:$("#formulaResult").value.trim(),operated_by:currentStaff()?.display_name||"staff.html"};const body=type==="color"?{...common,target_level:$("#formulaTarget").value.trim(),tone:$("#formulaTone").value.trim(),root_formula:$("#formulaText").value.trim(),next_adjustment:$("#formulaNext").value.trim()}:{...common,service_area:$("#formulaTarget").value.trim(),chemical_note:$("#formulaText").value.trim(),rod_setting:type==="perm"?$("#formulaTone").value.trim():undefined,iron_temperature:type==="straightening"?$("#formulaTone").value.trim():undefined,next_attention:$("#formulaNext").value.trim()};const b=$("#saveFormulaButton"),old=b.textContent;b.disabled=true;b.textContent="保存中...";try{const result=await C().api.staffPost(endpoint(route),body);notify(result.message||"薬剤履歴を保存しました。","success");for(const id of["formulaTarget","formulaTone","formulaMinutes","formulaText","formulaResult","formulaNext"])$("#"+id).value="";await loadCustomer()}finally{b.disabled=false;b.textContent=old}}
+function renderPhotos(){const d=S.detail||{},photos=d.photos||[],consent=Boolean(d.customer?.consent_photo);$("#photoConsentBadge").textContent=consent?"同意あり":"同意なし";$("#photoConsentBadge").className=consent?"badge ok":"badge err";$("#uploadPhotoButton").disabled=!consent;$("#photoGrid").innerHTML=photos.length?photos.map(x=>`<article class="photo">${x.signed_url?`<img src="${e(x.signed_url)}" alt="${e(x.caption||C().utils.photoTypeLabel(x.photo_type))}" loading="lazy">`:'<div class="empty">画像を表示できません。</div>'}<div class="photo-body"><div class="photo-title">${e(x.caption||C().utils.photoTypeLabel(x.photo_type))}</div><div class="photo-meta">${e(fmtDT(x.created_at))}</div></div></article>`).join(""):'<div class="empty" style="grid-column:1/-1">写真カルテはありません。</div>'}
+async function uploadPhoto(){const c=S.detail?.customer,r=S.reservation,file=$("#photoFile").files?.[0];if(!c?.consent_photo){notify("写真カルテの同意確認が必要です。","warning");return}if(!file){notify("写真を選択してください。","warning");return}const b=$("#uploadPhotoButton"),old=b.textContent;b.disabled=true;b.textContent="登録中...";try{const result=await C().api.uploadPhoto({customer_id:c.id,hair_record_id:S.hairRecordId||"",reservation_id:r.id,photo_type:$("#photoType").value,capture_area:$("#captureArea").value,caption:$("#photoCaption").value.trim(),staff_id:S.staffId||"",customer_visible:$("#photoCustomerVisible").checked},file,{staff:true});notify(result.message||"写真を登録しました。","success");$("#photoFile").value="";$("#photoCaption").value="";await loadCustomer()}finally{b.disabled=false;b.textContent=old}}
+function prefillProposal(){const p=S.detail?.next_visit_proposals?.[0]||{},from=p.recommended_from||$("#nextVisitDate").value||C().utils.addDaysISO(today(),35);$("#proposalFrom").value=from;$("#proposalTo").value=p.recommended_to||C().utils.addDaysISO(from,14);$("#proposalWeeks").value=p.recommended_weeks||$("#nextVisitWeeks").value||6;$("#proposalHomecare").value=p.homecare_note||$("#homecareNote").value||"";$("#proposalProduct").value=p.retail_product_name||"";$("#proposalSummary").value=p.customer_visible_summary||$("#customerVisibleSummary").value||"";$("#proposalMenu").innerHTML='<option value="">未指定</option>'+S.menus.map(m=>`<option value="${e(m.id)}">${e(m.menu_name)}</option>`).join("");$("#proposalMenu").value=p.recommended_menu_id||S.reservation?.menu_id||""}
+async function saveProposal(){const c=S.detail?.customer,r=S.reservation;if(!c||!r)return;const b=$("#saveProposalButton"),old=b.textContent;b.disabled=true;b.textContent="保存中...";try{const result=await C().api.staffPost(endpoint("ADMIN_NEXT_PROPOSAL_SAVE"),{customer_id:c.id,reservation_id:r.id,hair_record_id:S.hairRecordId||undefined,staff_id:S.staffId||r.assigned_staff_id||undefined,recommended_from:$("#proposalFrom").value||undefined,recommended_to:$("#proposalTo").value||undefined,recommended_weeks:$("#proposalWeeks").value||undefined,recommended_menu_id:$("#proposalMenu").value||undefined,same_staff_recommended:true,homecare_note:$("#proposalHomecare").value.trim(),retail_product_name:$("#proposalProduct").value.trim(),customer_visible_summary:$("#proposalSummary").value.trim(),customer_informed:true,follow_due_date:$("#proposalFrom").value||undefined,create_follow_task:$("#proposalCreateFollow").checked,customer_name:c.full_name,operated_by:currentStaff()?.display_name||"staff.html"});notify(result.message||"次回来店提案を保存しました。","success");await loadCustomer()}finally{b.disabled=false;b.textContent=old}}
+function createMessage(){const c=S.detail?.customer||{},r=S.reservation||{},staff=currentStaff()?.display_name||staffName(r),home=$("#proposalHomecare").value.trim()||$("#homecareNote").value.trim(),next=$("#proposalFrom").value?fmtD($("#proposalFrom").value):$("#nextVisitDate").value?fmtD($("#nextVisitDate").value):"";S.message=[`${c.full_name||"お客様"}様`,"",`本日は${menuName(r)}でのご来店ありがとうございました。`,home?`ホームケア：${home}`:"ご自宅でも無理のない範囲でお手入れを続けてください。",next?`次回は${next}頃のご来店がおすすめです。`:"",$("#proposalProduct").value.trim()?`おすすめ商品：${$("#proposalProduct").value.trim()}`:"","気になることがありましたら、LINEでお気軽にご相談ください。",`担当：${staff}`].filter(Boolean).join("\n");$("#messagePreview").textContent=S.message;notify("施術後LINE文面を作成しました。","success")}
+async function copyMessage(){if(!S.message)createMessage();await C().utils.copyText(S.message);const r=S.reservation;await C().api.staffPost(endpoint("ADMIN_MESSAGE_LOG_COPY"),{customer_id:r.customer_id,reservation_id:r.id,template_code:"aftercare",action_type:"copy",body_text:S.message,operated_by:currentStaff()?.display_name||"staff.html"}).catch(()=>{});notify("文章をコピーしました。","success")}
+async function updateStatus(status){const r=S.reservation;if(!r)return;const result=await C().api.staffPost(endpoint("ADMIN_RESERVATION_STATUS"),{reservation_id:r.id,status,internal_note:$("#internalNote").value.trim(),operated_by:currentStaff()?.display_name||"staff.html"});notify(result.message||"予約状態を更新しました。","success");S.reservation=result.reservation||{...r,status};await bootstrap()}
+function requestStatus(status){const r=S.reservation;if(!r||r.status===status)return;const label=C().utils.statusLabel(status);ask(status==="completed"?"退店処理":"予約状態の変更",`${r.customer?.full_name||"お客様"}様を「${label}」へ変更しますか？`,()=>updateStatus(status),{label,danger:["cancelled","no_show"].includes(status),gold:status==="completed"})}
+function nextStatus(){const st=S.reservation?.status,idx=FLOW.indexOf(st);if(st==="payment_waiting")return"completed";return idx>=0?FLOW[idx+1]:null}
+function updateMobile(){const next=nextStatus();$("#mobileNextButton").disabled=!next;$("#mobileNextButton").textContent=next?`${C().utils.statusLabel(next)}へ`:"進行完了"}
+function switchTab(tab){$$("[data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===tab?"true":"false"));$$(".panel").forEach(p=>p.classList.toggle("active",p.id===`panel-${tab}`));$("#panel-"+tab)?.scrollIntoView({behavior:"smooth",block:"nearest"})}
+function bind(){$("#noticeClose").onclick=()=>$("#notice").hidden=true;$("#adminForm").onsubmit=e=>{e.preventDefault();connectAdmin()};$("#adminClear").onclick=clearAdmin;$("#refreshButton").onclick=bootstrap;$("#staffSelect").onchange=async()=>{S.staffId=$("#staffSelect").value;localStorage.setItem(STORAGE_STAFF,S.staffId);await bootstrap()};$$("[data-scope]").forEach(b=>b.onclick=()=>setScope(b.dataset.scope));$("#workDate").onchange=bootstrap;$("#todayButton").onclick=()=>{$("#workDate").value=today();bootstrap()};$("#reservationList").onclick=e=>{const b=e.target.closest("[data-reservation]");if(b)selectReservation(b.dataset.reservation).catch(err=>notify(errorMessage(err),"error"))};$("#statusFlow").onclick=e=>{const b=e.target.closest("[data-status]");if(b)requestStatus(b.dataset.status)};$$("[data-tab]").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));$("#saveInternalButton").onclick=()=>updateStatus(S.reservation?.status).catch(err=>notify(errorMessage(err),"error"));$("#copyPhoneButton").onclick=()=>C().utils.copyText(S.detail?.customer?.phone||"").then(()=>notify("電話番号をコピーしました。","success"));$("#clearHairButton").onclick=()=>ask("入力をクリア","入力中のカルテをクリアしますか？",clearHair);$("#saveHairButton").onclick=()=>saveHair().catch(err=>notify(errorMessage(err),"error"));$("#saveFormulaButton").onclick=()=>saveFormula().catch(err=>notify(errorMessage(err),"error"));$("#uploadPhotoButton").onclick=()=>uploadPhoto().catch(err=>notify(errorMessage(err),"error"));$("#saveProposalButton").onclick=()=>saveProposal().catch(err=>notify(errorMessage(err),"error"));$("#createMessageButton").onclick=createMessage;$("#copyMessageButton").onclick=()=>copyMessage().catch(err=>notify(errorMessage(err),"error"));$("#mobileNextButton").onclick=()=>{const next=nextStatus();if(next)requestStatus(next)};$("#mobileCarteButton").onclick=()=>switchTab("carte");$("#confirmCancel").onclick=()=>closeModal("confirmModal");$("#confirmOk").onclick=async()=>{const action=S.confirmAction;closeModal("confirmModal");S.confirmAction=null;if(action)try{await action()}catch(err){notify(errorMessage(err),"error")}}}
+async function init(){if(!window.DPRO_HAIR){alert("config.jsを読み込めませんでした。");return}bind();$("#workDate").value=today();$("#headerDate").textContent=fmtD(today());$("#adminCode").value=DEMO_MODE?C().config.demo.staffCode:"";setAdminState(C().staff.hasSession()?"このタブのスタッフセッションで接続します。":DEMO_MODE?"デモスタッフコードを入力済みです。接続してください。":"スタッフコードで接続してください。",C().staff.hasSession()?"checking":"idle");if(C().staff.hasSession())await bootstrap()}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
+</script>
+<footer style="padding:18px;text-align:center;color:var(--muted);font-size:.66rem">HAIR-NEXT-7-R1-STAFF-WORKFLOW-20260722</footer>
+</body>
+</html>
