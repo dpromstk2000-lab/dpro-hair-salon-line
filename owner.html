@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja">
-<head>
+<head><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="dpro-public-demo" content="HAIR-R10C-PUBLIC-DEMO-ISOLATION-20261208"><script>(()=>{const u=new URL(location.href);const keep=new Set(['view','tutorial','guideTarget','v','rebook','demo','shop_code']);for(const k of [...u.searchParams.keys()])if(!keep.has(k))u.searchParams.delete(k);u.searchParams.set('demo','1');u.searchParams.set('shop_code','dpro_hair_demo');history.replaceState(null,'',u.toString());})();</script><style>.hair-public-demo-banner{position:relative;z-index:10;padding:8px 14px;background:#e8f2ec;color:#173f31;font:600 13px/1.55 system-ui,sans-serif;text-align:center;border-bottom:1px solid #b3c9bb}.hair-public-demo-banner a{color:#173f31;text-decoration:underline;margin-left:8px}#demoPrepareButton{display:none!important}</style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12372e">
@@ -156,7 +156,7 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
 
 <meta name="robots" content="noindex,nofollow,noarchive">
 <link rel="canonical" href="https://dpro-shop.com/systems/hair">
-  <link rel="stylesheet" href="tutorial-first10.css?v=20260822-r3">
+  <link rel="stylesheet" href="tutorial-first10.css?v=20261210-r13">
 
 <style id="dpro-sidebar-guide-style">
 #sidebar .sidefoot__guide{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;min-height:44px;padding:8px 10px;border-color:rgba(255,255,255,.24);font-size:.85rem;box-shadow:none}
@@ -174,7 +174,7 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
 @media(max-width:820px){#todayStats .stat,#analyticsStats .stat{padding:12px;min-height:116px}}
 </style>
 </head>
-<body class="hair-operation-demo-page hair-operation-owner">
+<body class="hair-operation-demo-page hair-operation-owner"><div class="hair-public-demo-banner" role="note">美容室専用・公開DEMO（閲覧専用）｜管理・スタッフコード1234｜実在情報・実写真の入力禁止。登録・変更・初期化はできません。<a href="demo-guide.html?demo=1">DEMO案内</a></div>
 <section class="hair-operation-demo-banner" aria-label="公開操作デモの案内">
   <div class="hair-operation-demo-copy">
     <small>PUBLIC OPERATION DEMO</small>
@@ -395,7 +395,7 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
 
 <div class="modal" id="manualModal" aria-hidden="true"><div class="modal__panel"><div class="modal__head"><div><h3>電話・店頭予約を登録</h3><p>既存顧客は顧客管理で選択してから開くと自動入力されます。</p></div><button class="modal__close" type="button" data-close-modal="manualModal">×</button></div><div class="modal__body"><div class="form-grid"><div class="field"><label class="label" for="manualName">お客様名</label><input class="input" id="manualName"></div><div class="field"><label class="label" for="manualPhone">電話番号</label><input class="input" id="manualPhone" inputmode="tel"></div><div class="field"><label class="label" for="manualDate">予約日</label><input class="input" type="date" id="manualDate"></div><div class="field"><label class="label" for="manualTime">予約時間</label><input class="input" type="time" step="1800" id="manualTime"></div><div class="field"><label class="label" for="manualMenu">メニュー</label><select class="select" id="manualMenu"></select></div><div class="field"><label class="label" for="manualStaff">担当</label><select class="select" id="manualStaff"><option value="">おまかせ</option></select></div><div class="field full"><label class="label" for="manualRequest">ご要望・メモ</label><textarea class="textarea" id="manualRequest"></textarea></div></div><input type="hidden" id="manualCustomerId"></div><div class="modal__foot"><button class="btn outline" type="button" data-close-modal="manualModal">取消</button><button class="btn primary" type="button" id="manualSaveButton">予約を登録</button></div></div></div>
 
-<script src="./config.js?v=hair-next-9-r2"></script>
+<script src="./config.js?v=r10c-public-demo-20261208"></script>
 <script src="hair-calendar.js?v=20261130-r2"></script>
 <script>
 (() => {
@@ -549,7 +549,8 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
       setAdminActionAvailability(true);
       updateCodeChip({message:"接続しました。予約・顧客データを表示しています。",state:"success"});
       closeModal("authModal");
-      setNotice("管理コードを確認し、データへ接続しました。","success");
+      setNotice("公開DEMOに接続しました（閲覧専用）。","success");
+      const r10cView=PARAMS.get("view"); if(["today","reservations","calendar","customers","carte","follow","menus","staff","photos","csv","analytics","settings"].includes(r10cView)){switchView(r10cView);} else if(r10cView==="manual"){await openManual();}
       return data;
     }catch(error){
       if(generation!==state.adminSessionGeneration)return null;
@@ -1624,7 +1625,7 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
     VIEW_META.calendar=['RESERVATION CALENDAR','予約カレンダー'];nav.after(button);before.after(section);
     const invalidate=()=>{hairCalendarGeneration=-1;hairCalendar?.stop();if(state.currentView==='calendar')switchView('today',{skipEnsure:true});};
     window.addEventListener('dpro:admin-code-changed',invalidate);window.addEventListener('dpro:shop-code-changed',invalidate);
-    window.addEventListener('storage',e=>{if(e.key===null||['dpro_hair_admin_code','dpro_hair_shop_code'].includes(e.key))invalidate();});
+    window.addEventListener('storage',e=>{if(e.key===null||['dpro_hair_public_demo_admin_code','dpro_hair_public_demo_shop_code'].includes(e.key))invalidate();});
   }
 
   async function init(){
@@ -1657,10 +1658,10 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
-<script src="tutorial-first10.js?v=20261210-r13-redirect"></script>
+<script src="tutorial-first10.js?v=20261210-r13"></script>
 <script src="r4-guide-bridge.js?v=20260822-r4"></script>
 
 
-<script src="hair-support-entry.js?v=20261210-r13"></script>
+<script src="../hair-support-entry.js?v=20261210-r13"></script>
 </body>
 </html>

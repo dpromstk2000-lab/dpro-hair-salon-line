@@ -82,3 +82,7 @@
     text-align:center;
   }
 }
+
+/* R13: card position is calculated by JS for all viewport widths. */
+.dpro-tutorial-card{box-sizing:border-box;max-height:min(65dvh,calc(100dvh - 24px))}
+@media(max-width:760px){.dpro-tutorial-card{max-height: min(60dvh,calc(100dvh - 16px));padding:12px}}

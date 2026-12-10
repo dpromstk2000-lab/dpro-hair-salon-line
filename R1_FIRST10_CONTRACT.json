@@ -29,23 +29,21 @@
       "route": "owner.html",
       "title": "最初の10分で覚える流れ",
       "target": {
-        "primary": "#dproTutorialLauncher",
+        "primary": "#hairSupportDashboard a[data-support=\"guide\"]",
         "fallback": [
-          ".topbar__right",
-          ".topbar",
-          "body"
+          "#hairSupportSidebar",
+          ".topbar"
         ]
       },
       "action": "Tutorialの操作方法と、Owner PCが日常運用の中心であることを確認する。",
       "cross_page": {
         "required": false,
-        "resume_key": "dpro_hair_tutorial_first10_v2"
+        "resume_key": "dpro_hair_public_demo_tutorial_first10_v2"
       },
       "auth_prerequisite": "none",
       "safety": "Tutorial自身のNext/Back/Close/Skipだけを操作し、業務コントロールは押さない。",
       "evidence": [
-        "tutorial-first10.js installs #dproTutorialLauncher",
-        "owner.html loads tutorial-first10.js"
+        "owner.html hairSupportDashboard / hairSupportSidebar"
       ]
     },
     {
@@ -77,12 +75,10 @@
       "route": "owner.html",
       "title": "毎日は「今日」から始める",
       "target": {
-        "primary": "[data-view=\"today\"]",
-        "secondary": [
-          "#todayStats"
-        ],
+        "primary": "#todayStats",
         "fallback": [
-          ".nav"
+          "#statusPipeline",
+          "[data-view=\"today\"]"
         ]
       },
       "action": "「今日」ビューと主要数値を確認する。",
@@ -129,13 +125,10 @@
       "route": "owner.html",
       "title": "予約一覧を安全に絞り込む",
       "target": {
-        "primary": "[data-view=\"reservations\"]",
-        "secondary": [
-          "#reservationStatusFilter",
-          "#reservationPageList"
-        ],
+        "primary": "#reservationStatusFilter",
         "fallback": [
-          ".nav"
+          "#reservationPageList",
+          "[data-view=\"reservations\"]"
         ]
       },
       "action": "予約画面・状態フィルター・一覧の場所を確認する。",
@@ -154,14 +147,10 @@
       "route": "owner.html",
       "title": "顧客を検索して詳細へつなぐ",
       "target": {
-        "primary": "[data-view=\"customers\"]",
-        "secondary": [
-          "#customerSearchInput",
-          "#customerDetailCard"
-        ],
+        "primary": "#customerSearchInput",
         "fallback": [
-          "#customerList",
-          ".nav"
+          "#customerDetailCard",
+          "[data-view=\"customers\"]"
         ]
       },
       "action": "顧客検索欄と詳細カードの場所を確認する。Tutorialは検索語を自動入力しない。",
@@ -181,13 +170,9 @@
       "route": "owner.html",
       "title": "360°美容カルテの場所を確認",
       "target": {
-        "primary": "[data-view=\"carte\"]",
-        "secondary": [
-          "#carteContent"
-        ],
+        "primary": "#carteContent",
         "fallback": [
-          "[data-view=\"customers\"]",
-          "#customerDetailCard"
+          "[data-view=\"carte\"]"
         ]
       },
       "action": "カルテ画面の構成を確認する。顧客未選択なら顧客画面へ戻る場所だけ説明する。",
@@ -207,14 +192,10 @@
       "route": "owner.html",
       "title": "再来店フォローを見る",
       "target": {
-        "primary": "[data-view=\"follow\"]",
-        "secondary": [
-          "#followTaskList",
-          "#proposalList"
-        ],
+        "primary": "#followTaskList",
         "fallback": [
           "#followStats",
-          ".nav"
+          "[data-view=\"follow\"]"
         ]
       },
       "action": "誰に・なぜ・いつ連絡するか、次回来店提案の位置を確認する。",
@@ -253,32 +234,25 @@
     {
       "id": "F10-10",
       "order": 10,
-      "route": "guide-center.html",
-      "title": "操作ガイドで検索・復習する",
+      "route": "owner.html",
+      "title": "操作サポートから調べる・印刷する",
       "target": {
-        "primary": "#guideSearch",
+        "primary": "#hairSupportDashboard a[data-support=\"guide\"]",
         "secondary": [
-          "#articleList",
-          "#replayFirst10"
+          "#hairSupportDashboard a[data-support=\"print\"]"
         ],
         "fallback": [
-          "#guideMain",
-          "body"
+          "#hairSupportSidebar"
         ]
       },
-      "action": "Guide Centerで検索し、必要なら「最初の10分を再生」から復習できることを確認する。",
+      "action": "「役割別操作ガイド」で手順を調べ、「印刷用操作マニュアル」で手元の資料を作れます。完了後に必要なカードを開いてください。",
       "cross_page": {
-        "required": true,
-        "from_route": "owner.html",
-        "from_target": "#dproGuideCenterLink",
-        "navigation_policy": "Tutorial/Guide navigation only. Persist progress before navigation.",
-        "resume_rule": "guide-center.html load must restore F10-10 state from tutorial progress; explicit replay resets to F10-01."
+        "required": false
       },
       "auth_prerequisite": "none",
-      "safety": "Guide Centerは説明専用。業務データを変更しない。",
+      "safety": "説明・印刷入口の確認のみ。業務データは変更しません。",
       "evidence": [
-        "guide-center.html #guideSearch and #replayFirst10",
-        "r4-guide-bridge.js routes #dproGuideCenterLink to guide-center.html"
+        "owner.html #hairSupportDashboard / #hairSupportSidebar"
       ]
     }
   ]

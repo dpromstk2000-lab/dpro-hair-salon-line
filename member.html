@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja">
-<head>
+<head><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="dpro-public-demo" content="HAIR-R10C-PUBLIC-DEMO-ISOLATION-20261208"><script>(()=>{const u=new URL(location.href);const keep=new Set(['view','tutorial','guideTarget','v','rebook','demo','shop_code']);for(const k of [...u.searchParams.keys()])if(!keep.has(k))u.searchParams.delete(k);u.searchParams.set('demo','1');u.searchParams.set('shop_code','dpro_hair_demo');history.replaceState(null,'',u.toString());})();</script><style>.hair-public-demo-banner{position:relative;z-index:10;padding:8px 14px;background:#e8f2ec;color:#173f31;font:600 13px/1.55 system-ui,sans-serif;text-align:center;border-bottom:1px solid #b3c9bb}.hair-public-demo-banner a{color:#173f31;text-decoration:underline;margin-left:8px}#demoPrepareButton{display:none!important}</style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#153f34">
@@ -83,7 +83,7 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
 <meta name="robots" content="noindex,nofollow,noarchive">
 <link rel="canonical" href="https://dpro-shop.com/systems/hair">
 </head>
-<body class="hair-operation-demo-page hair-operation-member">
+<body class="hair-operation-demo-page hair-operation-member"><div class="hair-public-demo-banner" role="note">美容室専用・公開DEMO（閲覧専用）｜管理・スタッフコード1234｜実在情報・実写真の入力禁止。登録・変更・初期化はできません。<a href="demo-guide.html?demo=1">DEMO案内</a></div>
 <section class="hair-operation-demo-banner" aria-label="公開操作デモの案内">
   <div class="hair-operation-demo-copy">
     <small>PUBLIC OPERATION DEMO</small>
@@ -166,7 +166,7 @@ body.hair-operation-demo-page #sidebarVersion::after{content:"PUBLIC OPERATION D
 
 <div class="dialog" id="cancelDialog" hidden><section class="dialog-card" role="dialog" aria-modal="true"><div class="dialog-head"><div><h2>キャンセル希望</h2><div class="help">送信後、店舗確認までは予約枠を確保したままです。</div></div><button class="close" type="button" data-close="cancelDialog">×</button></div><div class="dialog-body"><div class="reservation-summary" id="cancelReservation"></div><label class="label" for="cancelReason" style="margin-top:12px">理由・連絡事項</label><textarea class="textarea" id="cancelReason"></textarea><div class="dialog-actions"><button class="btn outline" type="button" data-close="cancelDialog">戻る</button><button class="btn danger" id="submitCancelButton" type="button">キャンセル希望を送信</button></div></div></section></div>
 
-<script src="./config.js?v=hair-next-4-r3-next8-r1"></script>
+<script src="./config.js?v=r10c-public-demo-20261208"></script>
 <script>
 (()=>{
 "use strict";
@@ -179,7 +179,7 @@ const S={profile:null,identity:null,loading:false,contactType:"",contactReservat
 const el={notice:$("#notice"),noticeIcon:$("#noticeIcon"),noticeText:$("#noticeText"),lookupSection:$("#lookupSection"),lookupPhone:$("#lookupPhone"),lookupError:$("#lookupError"),lookupButton:$("#lookupButton"),memberArea:$("#memberArea"),heroName:$("#heroName"),heroMeta:$("#heroMeta"),memberName:$("#memberName"),memberNo:$("#memberNo"),memberPhone:$("#memberPhone"),visitCount:$("#visitCount"),memberLastVisit:$("#memberLastVisit"),nextTitle:$("#nextTitle"),nextDate:$("#nextDate"),lastMenu:$("#lastMenu"),lastStaff:$("#lastStaff"),lastDate:$("#lastDate"),rebookButton:$("#rebookButton"),newReserveButton:$("#newReserveButton"),heroReserveButton:$("#heroReserveButton"),quickRebook:$("#quickRebook"),quickReserve:$("#quickReserve"),upcomingBadge:$("#upcomingBadge"),upcomingList:$("#upcomingList"),pastPendingCard:$("#pastPendingCard"),pastPendingBadge:$("#pastPendingBadge"),pastPendingList:$("#pastPendingList"),aftercareCard:$("#aftercareCard"),aftercareBadge:$("#aftercareBadge"),aftercareContent:$("#aftercareContent"),albumCard:$("#albumCard"),albumBadge:$("#albumBadge"),albumGrid:$("#albumGrid"),historyBadge:$("#historyBadge"),historyList:$("#historyList"),recentBadge:$("#recentBadge"),recentList:$("#recentList"),contactDialog:$("#contactDialog"),contactTitle:$("#contactTitle"),contactReservation:$("#contactReservation"),contactMessage:$("#contactMessage"),contactPreview:$("#contactPreview"),cancelDialog:$("#cancelDialog"),cancelReservation:$("#cancelReservation"),cancelReason:$("#cancelReason"),submitCancelButton:$("#submitCancelButton")};
 function notify(message,type="info"){const icons={info:"i",success:"✓",warning:"!",error:"×"};el.notice.hidden=false;el.notice.dataset.state=type;el.noticeIcon.textContent=icons[type]||"i";el.noticeText.textContent=message}
 function identityFromUrl(){const q={public_token:P.get("public_token")||"",phone:P.get("phone")||"",line_user_id:P.get("line_user_id")||"",customer_no:P.get("customer_no")||""};const clean=Object.fromEntries(Object.entries(q).filter(([,v])=>v));return Object.keys(clean).length?clean:null}
-function identity(){return identityFromUrl()||C().member.getIdentity()||null}
+function identity(){return {customer_no:"HAIR-DEMO-001"}}
 function identityParams(extra={}){const id=S.identity||{},p={...extra};if(id.line_user_id)p.line_user_id=id.line_user_id;else if(id.public_token)p.public_token=id.public_token;else if(S.profile?.member?.phone)p.phone=S.profile.member.phone;else if(id.phone)p.phone=id.phone;if(P.get("demo")==="1")p.demo="1";p.v="hair-next-8";return p}
 function reserveUrl(extra={}){return C().utils.buildPageUrl("RESERVATION",identityParams(extra))}
 function reservationMenu(r){return r?.menu_set?.set_name||(r?.menu_names||[]).join("＋")||r?.menu?.menu_name||"美容室予約"}
@@ -216,6 +216,6 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 })();
 </script>
 <footer style="text-align:center;padding:20px;color:var(--muted);font-size:.66rem">HAIR-NEXT-8-R1-MEMBER-CONSISTENCY-20260723</footer>
-<script src="hair-support-entry.js?v=20261210-r13"></script>
+<script src="../hair-support-entry.js?v=20261210-r13"></script>
 </body>
 </html>
