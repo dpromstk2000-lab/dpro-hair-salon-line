@@ -4,3 +4,6 @@
 
 .faq-panel{border-top:1px solid #d4ded8;margin-top:24px;padding-top:14px}.faq-panel h4{margin-bottom:4px}.faq-panel p{margin-top:4px}.topic{min-height:44px}.roles .role{min-height:110px}
 @media print{.quick .manual-topic{font-size:11pt;line-height:1.30}.quick .manual-topic h3{font-size:12pt}.quick .manual-topic p{font-size:9.5pt}.quick .manual-topic>p:first-of-type{display:none}}
+
+/* R13B: return/close control stays separate from role selection and print contents. */
+#return{display:block;width:max-content;max-width:100%;margin:0 0 16px auto;min-height:44px}#return:focus-visible,.print-choice button:focus-visible,.print-btn:focus-visible{outline:3px solid #cb951f;outline-offset:3px}
