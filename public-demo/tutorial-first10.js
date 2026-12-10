@@ -6,7 +6,7 @@
   "use strict";
 
   if (!location.pathname.split("/").includes("public-demo")) return;
-  const VERSION = "HAIR-R13-OPERATION-SUPPORT-20261210";
+  const VERSION = "HAIR-R13B-OPERATION-SUPPORT-20261210";
   const CONTRACT_URL = "R1_FIRST10_CONTRACT.json";
   const STORAGE_KEY = "dpro_hair_public_demo_tutorial_first10_v2";
   const OWNER_ROUTE = "owner.html";
@@ -242,7 +242,8 @@
       const el = q(selector);
       if (isVisible(el)) {
         const v=viewportBox(),rect=el.getBoundingClientRect();
-        const narrow=(rect.width>v.width*.88||rect.height>v.height*.42)?[...el.querySelectorAll('button,input:not([type=hidden]),select,h2,h3')].find(isVisible):null;
+        if(rect.right<=v.left||rect.left>=v.left+v.width)continue;
+        const narrow=(rect.width>v.width*.88||rect.height>v.height*.42)?[...el.querySelectorAll('button,input:not([type=hidden]),select,h2,h3')].find(x=>{const r=x.getBoundingClientRect();return isVisible(x)&&r.right>v.left&&r.left<v.left+v.width;}):null;
         if(narrow){state.targetSelector=selector;state.targetFound=true;return narrow;}
         state.targetSelector = selector;
         state.targetFound = true;
@@ -368,7 +369,7 @@
     const r = target.getBoundingClientRect();
     const safeTop = 90;
     const safeBottom = innerHeight - Math.min(260, Math.max(140, innerHeight * 0.28));
-    if (r.top < safeTop || r.bottom > safeBottom) target.scrollIntoView({block: "center", inline: "nearest", behavior: "auto"});
+    if (r.top < safeTop || r.bottom > safeBottom) target.scrollIntoView({block: "center", inline: "nearest", behavior: "instant"});
   }
 
   function stepChapter(step) {
@@ -400,6 +401,7 @@
       setTimeout(() => {
         if (!isCurrentRender()) return;
         target = resolveTarget(step);
+        scrollTargetIntoView(target);
         positionHighlight(target);
         const progress = Math.round(((stepIndex + 1) / 10) * 100);
         const missing = target ? "" : '<div class="dpro-tutorial-card__missing">対象部分は現在の画面状態では表示されていません。安全な代替表示のまま次へ進めます。</div>';
@@ -432,6 +434,7 @@
         state.card.querySelector('[data-role="next"]').addEventListener("click", nextCard);
         enableCardDrag(state.card);
         positionCard(target);
+        positionHighlight(target);
         writeProgress("in_progress", stepIndex, step.route);
         state.card.querySelector('[data-role="next"]')?.focus({preventScroll: true});
       }, 70);
@@ -458,6 +461,7 @@
     }
     state.lastFocused = document.activeElement;
     state.initialView = isOwner() ? currentOwnerView() : null;
+    state.initialScroll = {top: window.scrollY, left: window.scrollX};
     state.index = index;
     createOverlay();
     resetCardDrag();
@@ -486,6 +490,8 @@
     if (state.highlight) state.highlight.hidden = true;
     if (state.card) state.card.hidden = true;
     restoreInitialView();
+    if (state.initialScroll) window.scrollTo({...state.initialScroll, behavior:"instant"});
+    state.initialScroll=null;
     state.lastFocused?.focus?.({preventScroll: true});
     state.initialView = null;
     if (status === "skipped") showToast("チュートリアルをスキップしました。いつでも最初から再生できます。");
