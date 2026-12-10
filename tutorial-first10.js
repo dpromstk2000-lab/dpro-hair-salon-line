@@ -4,6 +4,14 @@
  */
 (() => {
   "use strict";
+  // R13: legacy production tutorial URLs forward to the isolated, read-only public demo.
+  const legacyAction = new URLSearchParams(location.search).get("tutorial");
+  if (legacyAction === "restart" || legacyAction === "resume") {
+    location.replace(new URL("public-demo/owner.html?demo=1&tutorial=restart", location.href).href);
+  }
+  // Tutorial must never execute on the production origin/path.
+  return;
+
 
   const VERSION = "HAIR-R3-FIRST10-V1.1-SIDEBAR-GUIDE-20261130";
   const CONTRACT_URL = "R1_FIRST10_CONTRACT.json";
