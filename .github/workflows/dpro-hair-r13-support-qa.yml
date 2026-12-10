@@ -36,8 +36,8 @@ jobs:
           node --check public-demo/tutorial-first10.js
           python - <<'DPRO_HAIR_QA_PY'
           """Read-only, local Chromium QA. No request is sent to Worker, Supabase or LINE."""
-          import http.server, threading, pathlib, json, re, subprocess, hashlib
-          from urllib.parse import urlsplit
+          import http.server, threading, pathlib, json, re, subprocess, hashlib, traceback
+          from urllib.parse import urlsplit, parse_qs
           from playwright.sync_api import sync_playwright
           import fitz
           from collections import Counter
@@ -51,7 +51,7 @@ jobs:
           server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Quiet);port=server.server_address[1];threading.Thread(target=server.serve_forever,daemon=True).start(); origin=f'http://127.0.0.1:{port}'
           def check(label,fn):
               try: fn();report['checks'].append(label);print('PASS',label,flush=True)
-              except Exception as e:report['failures'].append({'test':label,'error':str(e)});print('FAIL',label,str(e),flush=True)
+              except Exception as e:report['failures'].append({'test':label,'error':str(e) or repr(e),'traceback':traceback.format_exc()});print('FAIL',label,str(e),flush=True)
           def integrity():
               for p in ['config.js','public-demo/config.js','hair-calendar.js','public-demo/hair-calendar.js','CONTENT_PACKAGE.json','public-demo/CONTENT_PACKAGE.json']:
                   old=subprocess.check_output(['git','show',f'{BASE}:{p}']);assert old==(ROOT/p).read_bytes(),p
@@ -84,10 +84,14 @@ jobs:
                               else:page.get_by_role('button',name='操作サポート',exact=True).click()
                               dlg=page.locator('dialog.hair-support-r13-dialog');dlg.wait_for();assert dlg.locator('a').count()==3
                               for i,a in enumerate(dlg.locator('a').all()):
-                                  href=a.get_attribute('href');assert a.get_attribute('target')=='_blank';assert ('role='+role in href) if i!=1 else ('public-demo/owner.html?demo=1&tutorial=restart' in href)
+                                  href=a.get_attribute('href');inline=bool(prefix and role=='owner' and i==1);assert a.get_attribute('target')== (None if inline else '_blank'),(prefix,role,i);assert ('role='+role in href and 'opened=1' in href) if i!=1 else ('public-demo/owner.html?demo=1&tutorial=restart' in href)
                               with page.expect_popup() as pp:dlg.locator('a[data-support=guide]').click()
-                              child=pp.value;child.locator('#article h2').wait_for();assert child.locator(f'[data-role="{role}"]').get_attribute('aria-pressed')=='true';child.close();assert page.locator('dialog[open]').count()==1
-                              dlg.get_by_role('button',name='閉じる').click();assert page.locator('dialog[open]').count()==0
+                              child=pp.value;child.locator('#article h2').wait_for();assert child.locator(f'[data-role="{role}"]').get_attribute('aria-pressed')=='true';assert child.locator('#return').inner_text()=='このタブを閉じる';child.locator('#return').click();child.wait_for_event('close',timeout=5000) if not child.is_closed() else None;assert page.locator('dialog[open]').count()==1
+                              with page.expect_popup() as pp:dlg.locator('a[data-support=print]').click()
+                              child=pp.value;child.locator('.print-choice').first.wait_for();assert child.locator('#return').inner_text()=='このタブを閉じる';assert child.locator(f'.print-choice[data-role={role}]').evaluate('(e)=>e.classList.contains("selected")');child.locator('#return').click();child.wait_for_event('close',timeout=5000) if not child.is_closed() else None;assert page.locator('dialog[open]').count()==1
+                              if prefix and role=='owner':
+                                  dlg.locator('a[data-support=tutorial]').click();page.wait_for_function('window.DPRO_TUTORIAL_HAIR?.getState().open===true');assert page.locator('dialog[open]').count()==0;assert len(c.pages)==1;page.keyboard.press('Escape');page.wait_for_function('DPRO_TUTORIAL_HAIR.getState().open===false')
+                              else:dlg.get_by_role('button',name='閉じる').click();assert page.locator('dialog[open]').count()==0
                           finally:c.close()
                       check('entry '+prefix+role,entry)
               for width,height in [(1440,900),(768,1024),(390,844),(320,568)]:
@@ -116,13 +120,13 @@ jobs:
                           for i,kind in [(0,'quick'),(1,'detail')]:
                               card.locator('button').nth(i).click();assert page.locator('#manual').is_visible();headings=page.locator('#manual h3').all_text_contents()
                               assert len(headings)==count if kind=='detail' else len(headings)>0
-                              page.locator('#print').click();path=OUT/f'{role}-{kind}.pdf';page.pdf(path=str(path),prefer_css_page_size=True,print_background=True)
+                              page.evaluate('window.__prints=0;window.print=()=>{window.__prints++}');page.locator('#print').click();assert page.evaluate('window.__prints')==1,(role,kind,'print button did not call window.print once');path=OUT/f'{role}-{kind}.pdf';page.pdf(path=str(path),prefer_css_page_size=True,print_background=True)
                               with fitz.open(path) as doc:
                                   if kind=='quick':assert len(doc)==1,(role,len(doc))
                                   for pg in doc:assert abs(pg.rect.width-595.3)<2 and abs(pg.rect.height-841.9)<2 and len(pg.get_text())>20
                                   text=''.join(x.get_text() for x in doc);norm=lambda x:re.sub(r'\s+','',x)
                                   assert all(norm(h) in norm(text) for h in headings),(role,kind)
-                      assert page.evaluate('window.__prints')==10
+                      print('Validated all ten independent print actions and PDFs',flush=True)
                   finally:c.close()
               check('10 print choices, all headings and 5 A4 one-page quick manuals',print_all)
               for width,height in [(1440,900),(768,1024),(390,844),(320,568)]:
@@ -150,13 +154,13 @@ jobs:
               def legacy():
                   c,page=make(1280,900)
                   try:
-                      goto(page,'owner.html?tutorial=restart');page.wait_for_url('**/public-demo/owner.html?demo=1&tutorial=restart');page.wait_for_function('DPRO_TUTORIAL_HAIR.getState().open===true')
+                      goto(page,'owner.html?tutorial=restart');page.wait_for_url(lambda u: urlsplit(u).path.endswith('/public-demo/owner.html') and parse_qs(urlsplit(u).query).get('demo')==['1'] and parse_qs(urlsplit(u).query).get('tutorial')==['restart']);page.wait_for_function('DPRO_TUTORIAL_HAIR.getState().open===true')
                   finally:c.close()
               check('legacy tutorial URL uses public-demo only',legacy)
               browser.close()
           # All external traffic is blocked before send; attempted writes are a separate safety failure.
           mut=[r for r in report['blocked_requests'] if r['method'] not in ('GET','HEAD','OPTIONS')];check('zero attempted business write requests',lambda: (_ for _ in ()).throw(AssertionError(mut)) if mut else None)
-          report['passed']=len(report['checks']);report['failed']=len(report['failures']);(OUT/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2));print(json.dumps({k:report[k] for k in ('passed','failed','failures')},ensure_ascii=False,indent=2));server.shutdown();assert not report['failures'],'QA failed. Do not merge.'
+          report['passed']=len(report['checks']);report['failed']=len(report['failures']);(OUT/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2));print(json.dumps({k:report[k] for k in ('passed','failed','failures')},ensure_ascii=False,indent=2));server.shutdown();assert not report['failures'],'QA failed. FINAL LOCK prohibited.'
           DPRO_HAIR_QA_PY
       - name: Upload QA evidence (no deployment)
         if: always()
