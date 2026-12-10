@@ -6,7 +6,7 @@
   "use strict";
 
   if (!location.pathname.split("/").includes("public-demo")) return;
-  const VERSION = "HAIR-R13B-OPERATION-SUPPORT-20261210";
+  const VERSION = "HAIR-R13C-OPERATION-SUPPORT-20261210";
   const CONTRACT_URL = "R1_FIRST10_CONTRACT.json";
   const STORAGE_KEY = "dpro_hair_public_demo_tutorial_first10_v2";
   const OWNER_ROUTE = "owner.html";
@@ -42,7 +42,9 @@
     targetSelector: null,
     targetFound: false,
     renderToken: 0,
-    navigating: false
+    navigating: false,
+    rendering: false,
+    activeTarget: null
   };
 
   const q = (selector, root = document) => {
@@ -232,7 +234,7 @@
     const view = VIEW_BY_STEP[step.id];
     if (!view) return;
     const nav = q(`[data-view="${view}"]`);
-    if (nav && nav.getAttribute("aria-current") !== "page") {state.navigating=true;try{nav.click();}finally{state.navigating=false;}}
+    if (nav && nav.getAttribute("aria-current") !== "page") {state.navigating=true;try{nav.click();window.scrollTo({top:0,left:0,behavior:"instant"});}finally{state.navigating=false;}}
   }
 
   function resolveTarget(step) {
@@ -242,7 +244,7 @@
       const el = q(selector);
       if (isVisible(el)) {
         const v=viewportBox(),rect=el.getBoundingClientRect();
-        if(rect.right<=v.left||rect.left>=v.left+v.width)continue;
+        if(el.closest(".sidebar")&&rect.right<=v.left)continue;
         const narrow=(rect.width>v.width*.88||rect.height>v.height*.42)?[...el.querySelectorAll('button,input:not([type=hidden]),select,h2,h3')].find(x=>{const r=x.getBoundingClientRect();return isVisible(x)&&r.right>v.left&&r.left<v.left+v.width;}):null;
         if(narrow){state.targetSelector=selector;state.targetFound=true;return narrow;}
         state.targetSelector = selector;
@@ -367,9 +369,11 @@
   function scrollTargetIntoView(target) {
     if (!target || !isVisible(target)) return;
     const r = target.getBoundingClientRect();
-    const safeTop = 90;
-    const safeBottom = innerHeight - Math.min(260, Math.max(140, innerHeight * 0.28));
-    if (r.top < safeTop || r.bottom > safeBottom) target.scrollIntoView({block: "center", inline: "nearest", behavior: "instant"});
+    const v=viewportBox();
+    const safeTop=v.top+Math.min(140,v.height*.28),safeBottom=v.top+v.height-30;
+    if(r.top<safeTop||r.bottom>safeBottom||r.left<v.left||r.right>v.left+v.width){target.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});}
+    // Cancel any residual smooth scroll initiated by the existing view switch.
+    window.scrollTo({top:window.scrollY,left:window.scrollX,behavior:"instant"});
   }
 
   function stepChapter(step) {
@@ -393,6 +397,7 @@
       routeToStep(stepIndex);
       return;
     }
+    state.rendering=true;
     safeViewNavigate(step);
     setTimeout(() => {
       if (!isCurrentRender()) return;
@@ -403,8 +408,13 @@
         target = resolveTarget(step);
         scrollTargetIntoView(target);
         positionHighlight(target);
+        // Narrow viewport: use the actual label of the same form control when the
+        // control cannot be placed in the visible viewport. Never highlight a dummy element.
+        let fallbackNote="";
+        if(state.highlight.hidden&&target?.id){const label=[...document.querySelectorAll('label[for]')].find(x=>x.htmlFor===target.id&&isVisible(x));if(label){scrollTargetIntoView(label);positionHighlight(label);if(!state.highlight.hidden){target=label;state.targetFound=true;fallbackNote="操作欄の項目名を表示しています。";}}}
+        if(state.highlight.hidden){const view=VIEW_BY_STEP[step.id];const heading=view&&q(`[data-view-panel="${view}"].active .section-head h2`);if(isVisible(heading)){scrollTargetIntoView(heading);positionHighlight(heading);if(!state.highlight.hidden){target=heading;state.targetFound=true;fallbackNote="対象業務画面の見出しを表示しています。";}}}
         const progress = Math.round(((stepIndex + 1) / 10) * 100);
-        const missing = target ? "" : '<div class="dpro-tutorial-card__missing">対象部分は現在の画面状態では表示されていません。安全な代替表示のまま次へ進めます。</div>';
+        const missing = fallbackNote ? `<div class="dpro-tutorial-card__missing">${fallbackNote}</div>` : target && !state.highlight.hidden ? "" : '<div class="dpro-tutorial-card__missing">対象部分は現在の画面状態では表示されていません。安全な代替表示のまま次へ進めます。</div>';
         state.card.innerHTML = `
           <div class="dpro-tutorial-card__top">
             <div class="dpro-tutorial-card__chapter">${escapeHtml(stepChapter(step))}</div>
@@ -435,10 +445,12 @@
         enableCardDrag(state.card);
         positionCard(target);
         positionHighlight(target);
+        state.activeTarget=target;
+        state.rendering=false;
         writeProgress("in_progress", stepIndex, step.route);
         state.card.querySelector('[data-role="next"]')?.focus({preventScroll: true});
-      }, 70);
-    }, 50);
+      }, 100);
+    }, 240);
   }
 
   function routeToStep(index) {
@@ -542,8 +554,8 @@
   }
 
   function reposition() {
-    if (!state.open) return;
-    const target = resolveTarget(state.steps[state.index]);
+    if (!state.open || state.rendering) return;
+    const target = isVisible(state.activeTarget) ? state.activeTarget : resolveTarget(state.steps[state.index]);
     positionHighlight(target);
     positionCard(target);
   }
