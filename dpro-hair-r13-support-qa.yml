@@ -1,0 +1,42 @@
+name: DPRO HAIR R11-R13 isolated browser QA
+on:
+  push:
+    branches: [hair-r11-r13-operation-support]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hair-r13-support-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated QA dependencies
+        run: |
+          pip install playwright pymupdf
+          python -m playwright install --with-deps chromium
+          sudo apt-get update -q
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Validate JavaScript and run isolated real-browser QA
+        run: |
+          node --check hair-support-data.js
+          node --check hair-support-ui.js
+          node --check hair-support-entry.js
+          node --check tutorial-first10.js
+          node --check public-demo/tutorial-first10.js
+          python .github/qa/hair-r13.py
+      - name: Upload QA evidence (no deployment)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hair-r13-isolated-browser-qa
+          path: hair-r13-qa-output/
+          if-no-files-found: warn
