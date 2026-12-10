@@ -113,19 +113,20 @@ jobs:
               def print_all():
                   c,page=make(1280,900)
                   try:
+                      page.add_init_script("window.__prints=0;Object.defineProperty(window,'print',{configurable:true,writable:true,value:function(){window.__prints++;}});")
                       goto(page,'hair-support-print.html?role=owner');page.locator('.print-choice').first.wait_for();assert page.locator('.print-choice').count()==5
-                      page.evaluate('window.__prints=0;window.print=()=>{window.__prints++}')
                       for role,count in EXPECTED.items():
                           card=page.locator(f'.print-choice[data-role={role}]')
                           for i,kind in [(0,'quick'),(1,'detail')]:
                               card.locator('button').nth(i).click();assert page.locator('#manual').is_visible();headings=page.locator('#manual h3').all_text_contents()
                               assert len(headings)==count if kind=='detail' else len(headings)>0
-                              page.evaluate('window.__prints=0;window.print=()=>{window.__prints++}');page.locator('#print').click();assert page.evaluate('window.__prints')==1,(role,kind,'print button did not call window.print once');path=OUT/f'{role}-{kind}.pdf';page.pdf(path=str(path),prefer_css_page_size=True,print_background=True)
+                              before=page.evaluate('window.__prints');button=page.locator('#print');assert button.is_enabled();button.click();page.wait_for_function('(n)=>window.__prints===n',arg=before+1,timeout=3000);assert page.evaluate('window.__prints')==before+1,(role,kind,'print button did not call window.print exactly once');path=OUT/f'{role}-{kind}.pdf';page.pdf(path=str(path),prefer_css_page_size=True,print_background=True)
                               with fitz.open(path) as doc:
                                   if kind=='quick':assert len(doc)==1,(role,len(doc))
                                   for pg in doc:assert abs(pg.rect.width-595.3)<2 and abs(pg.rect.height-841.9)<2 and len(pg.get_text())>20
                                   text=''.join(x.get_text() for x in doc);norm=lambda x:re.sub(r'\s+','',x)
                                   assert all(norm(h) in norm(text) for h in headings),(role,kind)
+                      assert page.evaluate('window.__prints')==10
                       print('Validated all ten independent print actions and PDFs',flush=True)
                   finally:c.close()
               check('10 print choices, all headings and 5 A4 one-page quick manuals',print_all)
