@@ -5,19 +5,22 @@
 (() => {
   "use strict";
 
-  const VERSION = "HAIR-R3-FIRST10-V1.1-SIDEBAR-GUIDE-20261130";
+  if (!location.pathname.split("/").includes("public-demo")) return;
+  const VERSION = "HAIR-R13-OPERATION-SUPPORT-20261210";
   const CONTRACT_URL = "R1_FIRST10_CONTRACT.json";
   const STORAGE_KEY = "dpro_hair_public_demo_tutorial_first10_v2";
   const OWNER_ROUTE = "owner.html";
   const GUIDE_ROUTE = "guide-center.html";
 
   const VIEW_BY_STEP = Object.freeze({
+    "F10-01": "today",
     "F10-03": "today",
     "F10-04": "today",
     "F10-05": "reservations",
     "F10-06": "customers",
     "F10-07": "carte",
-    "F10-08": "follow"
+    "F10-08": "follow",
+    "F10-10": "today"
   });
 
   const state = {
@@ -38,7 +41,8 @@
     loadError: null,
     targetSelector: null,
     targetFound: false,
-    renderToken: 0
+    renderToken: 0,
+    navigating: false
   };
 
   const q = (selector, root = document) => {
@@ -64,7 +68,7 @@
   function normalizedTargetSelectors(step) {
     const target = step?.target || {};
     return [
-      ...(step?.id === "F10-01" ? ["#dproGuideCenterLink"] : []),
+      
       target.primary,
       ...(Array.isArray(target.secondary) ? target.secondary : []),
       ...(Array.isArray(target.fallback) ? target.fallback : [])
@@ -79,7 +83,7 @@
     const expected = Array.from({length: 10}, (_, i) => `F10-${String(i + 1).padStart(2, "0")}`);
     if (ids.join("|") !== expected.join("|")) throw new Error("FIRST10 IDs/order mismatch");
     if (data.steps.slice(0, 9).some(step => step.route !== OWNER_ROUTE)) throw new Error("F10-01..09 must stay on owner.html");
-    if (data.steps[9].route !== GUIDE_ROUTE || data.steps[9].cross_page?.required !== true) throw new Error("F10-10 cross-page contract mismatch");
+    if (data.steps[9].route !== OWNER_ROUTE || data.steps[9].cross_page?.required !== false) throw new Error("F10-10 support contract mismatch");
     const text = JSON.stringify(data.steps);
     if (/password\s*[:=]\s*["']?\d{4}/i.test(text)) throw new Error("credential-like content detected");
     return data;
@@ -228,7 +232,7 @@
     const view = VIEW_BY_STEP[step.id];
     if (!view) return;
     const nav = q(`[data-view="${view}"]`);
-    if (nav && nav.getAttribute("aria-current") !== "page") nav.click();
+    if (nav && nav.getAttribute("aria-current") !== "page") {state.navigating=true;try{nav.click();}finally{state.navigating=false;}}
   }
 
   function resolveTarget(step) {
@@ -237,6 +241,9 @@
     for (const selector of normalizedTargetSelectors(step)) {
       const el = q(selector);
       if (isVisible(el)) {
+        const v=viewportBox(),rect=el.getBoundingClientRect();
+        const narrow=(rect.width>v.width*.88||rect.height>v.height*.42)?[...el.querySelectorAll('button,input:not([type=hidden]),select,h2,h3')].find(isVisible):null;
+        if(narrow){state.targetSelector=selector;state.targetFound=true;return narrow;}
         state.targetSelector = selector;
         state.targetFound = true;
         return el;
@@ -247,17 +254,13 @@
 
   function positionHighlight(target) {
     if (!state.highlight) return;
-    if (!target || !isVisible(target)) {
-      state.highlight.hidden = true;
-      return;
-    }
-    const rect = target.getBoundingClientRect();
-    const pad = 6;
-    state.highlight.style.left = `${Math.max(4, rect.left - pad)}px`;
-    state.highlight.style.top = `${Math.max(4, rect.top - pad)}px`;
-    state.highlight.style.width = `${Math.max(2, Math.min(innerWidth - 8, rect.width + pad * 2))}px`;
-    state.highlight.style.height = `${Math.max(2, Math.min(innerHeight - 8, rect.height + pad * 2))}px`;
-    state.highlight.hidden = false;
+    if (!target || !isVisible(target)) {state.highlight.hidden=true;return;}
+    const r=target.getBoundingClientRect(),v=viewportBox(),pad=5;
+    const l=Math.max(v.left+3,r.left-pad),t=Math.max(v.top+3,r.top-pad);
+    const rr=Math.min(v.left+v.width-3,r.right+pad),bb=Math.min(v.top+v.height-3,r.bottom+pad);
+    if(rr<=l||bb<=t){state.highlight.hidden=true;return;}
+    Object.assign(state.highlight.style,{left:`${l}px`,top:`${t}px`,width:`${rr-l}px`,height:`${bb-t}px`});
+    state.highlight.hidden=false;
   }
 
   function viewportBox() {
@@ -297,7 +300,7 @@
     state.manuallyPlaced = false;
     if (!state.card) return;
     state.card.classList.remove("is-dragged", "is-dragging");
-    ["left", "top", "right", "bottom", "width"].forEach(prop => state.card.style.removeProperty(prop));
+    ["left", "top", "right", "bottom", "width", "max-height"].forEach(prop => state.card.style.removeProperty(prop));
   }
 
   function enableCardDrag(card = state.card) {
@@ -328,6 +331,13 @@
       event.preventDefault();
       event.stopPropagation();
     };
+    handle.addEventListener("keydown", event => {
+      const delta = {ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[event.key];
+      if(!delta)return;
+      event.preventDefault(); event.stopPropagation();
+      const r=card.getBoundingClientRect();state.manuallyPlaced=true;
+      clampDraggedCard(card,r.left+delta[0],r.top+delta[1]);
+    });
     handle.addEventListener("pointerup", finish);
     handle.addEventListener("pointercancel", finish);
     handle.addEventListener("lostpointercapture", event => endCardDrag(event.pointerId));
@@ -336,26 +346,21 @@
   function positionCard(target) {
     if (!state.card) return;
     if (state.manuallyPlaced) { clampDraggedCard(state.card); return; }
-    if (matchMedia("(max-width:760px)").matches) {
-      state.card.style.removeProperty("left");
-      state.card.style.removeProperty("top");
-      state.card.style.removeProperty("right");
-      state.card.style.removeProperty("bottom");
-      return;
-    }
-    const rCard = state.card.getBoundingClientRect();
-    const margin = 12;
-    let left = Math.max(margin, (innerWidth - rCard.width) / 2);
-    let top = Math.max(margin, (innerHeight - rCard.height) / 2);
-    if (target && isVisible(target)) {
-      const r = target.getBoundingClientRect();
-      const below = r.bottom + margin;
-      const above = r.top - rCard.height - margin;
-      top = below + rCard.height <= innerHeight - margin ? below : (above >= margin ? above : Math.max(margin, innerHeight - rCard.height - margin));
-      left = Math.min(Math.max(margin, r.left + (r.width - rCard.width) / 2), Math.max(margin, innerWidth - rCard.width - margin));
-    }
-    state.card.style.left = `${Math.round(left)}px`;
-    state.card.style.top = `${Math.round(top)}px`;
+    const vp=viewportBox(), margin=vp.width<=760?8:12, gap=14;
+    const card=state.card;
+    card.style.removeProperty('max-height');
+    card.style.setProperty('width',`${Math.min(430,vp.width-2*margin)}px`,'important');
+    const bounds={left:vp.left+margin,top:vp.top+margin,right:vp.left+vp.width-margin,bottom:vp.top+vp.height-margin};
+    let b=card.getBoundingClientRect();
+    const clamp=(x,y)=>[Math.max(bounds.left,Math.min(x,bounds.right-b.width)),Math.max(bounds.top,Math.min(y,bounds.bottom-b.height))];
+    if(!target||!isVisible(target)){clampDraggedCard(card,...clamp(vp.left+(vp.width-b.width)/2,vp.top+(vp.height-b.height)/2));return;}
+    const a=target.getBoundingClientRect();
+    const score=([l,t])=>{const overlap=Math.max(0,Math.min(l+b.width,a.right+6)-Math.max(l,a.left-6))*Math.max(0,Math.min(t+b.height,a.bottom+6)-Math.max(t,a.top-6));return overlap*1000+Math.hypot(Math.max(0,a.left-l-b.width,l-a.right),Math.max(0,a.top-t-b.height,t-a.bottom));};
+    const candidates=()=>{const x=a.left+(a.width-b.width)/2,y=a.top+(a.height-b.height)/2;return [[a.right+gap,y],[a.left-b.width-gap,y],[x,a.bottom+gap],[x,a.top-b.height-gap],[bounds.left,bounds.top],[bounds.right-b.width,bounds.bottom-b.height],[bounds.left,bounds.bottom-b.height],[bounds.right-b.width,bounds.top]].map(p=>clamp(...p)).sort((p,q)=>score(p)-score(q));};
+    let best=candidates()[0];
+    // Short screens: keep the highlighted actual control visible by reducing the card's scrollable height.
+    if(score(best)>=1000){const above=a.top-gap-bounds.top,below=bounds.bottom-a.bottom-gap,space=Math.max(above,below);if(space>=124&&space<b.height){card.style.setProperty('max-height',`${Math.floor(space)}px`,'important');b=card.getBoundingClientRect();best=candidates()[0];}}
+    clampDraggedCard(card,...best);
   }
 
   function scrollTargetIntoView(target) {
@@ -372,7 +377,7 @@
     if (["F10-05", "F10-06"].includes(step.id)) return "予約・顧客";
     if (["F10-07", "F10-08"].includes(step.id)) return "カルテ・再来店";
     if (step.id === "F10-09") return "安全な終了";
-    return "GUIDE CENTER";
+    return "操作サポート";
   }
 
   // Render token prevents stale deferred callbacks from repainting an older step.
@@ -402,8 +407,8 @@
           <div class="dpro-tutorial-card__top">
             <div class="dpro-tutorial-card__chapter">${escapeHtml(stepChapter(step))}</div>
             <div class="dpro-tutorial-card__tools">
-              <span class="dpro-tutorial-card__drag-handle" data-drag-handle tabindex="0" role="button" aria-label="説明カードを移動" title="ドラッグして移動">↕ 移動</span>
-              <button type="button" class="dpro-tutorial-card__close" data-role="close" aria-label="チュートリアルを閉じる">× 閉じる</button>
+              <span class="dpro-tutorial-card__drag-handle" data-drag-handle tabindex="0" role="button" aria-label="説明カードを移動" title="ドラッグまたは矢印キーで移動">↕ 移動</span>
+              <button type="button" class="dpro-tutorial-card__close" data-role="close" aria-label="チュートリアルを終了する">× 終了</button>
             </div>
             <div class="dpro-tutorial-card__progress">
               <span>${stepIndex + 1} / 10</span>
@@ -437,8 +442,8 @@
     const step = state.steps[index];
     if (!step) return;
     writeProgress("in_progress", index, step.route);
-    if (step.route === GUIDE_ROUTE) location.href = `${GUIDE_ROUTE}?tutorial=resume`;
-    else location.href = `${OWNER_ROUTE}?tutorial=resume`;
+    if (step.route === GUIDE_ROUTE) location.href = `${GUIDE_ROUTE}?demo=1&tutorial=resume`;
+    else location.href = `${OWNER_ROUTE}?demo=1&tutorial=resume`;
   }
 
   function openTutorial({startAt = null} = {}) {
@@ -489,7 +494,7 @@
   function nextCard() {
     if (!state.open) return;
     if (state.index >= 9) {
-      writeProgress("completed", 9, GUIDE_ROUTE);
+      writeProgress("completed", 9, OWNER_ROUTE);
       closeTutorial("completed");
       showToast("FIRST 10 MINUTES を完了しました。いつでも再生できます。");
       syncGuideReplayLink();
@@ -526,10 +531,7 @@
 
   function resumeOrStart() {
     const p = readProgress();
-    if (p?.status === "in_progress" && p.index === 9 && isOwner()) {
-      routeToStep(9);
-      return;
-    }
+    
     openTutorial();
   }
 
@@ -548,6 +550,7 @@
       closeTutorial("in_progress");
       return;
     }
+    if (event.target?.closest?.("[data-drag-handle]") && event.key.startsWith("Arrow")) return;
     if (event.key === "ArrowRight") {
       event.preventDefault();
       event.stopPropagation();
@@ -596,6 +599,7 @@
       openTutorial({startAt: 0});
       return;
     }
+    if (isGuide() && action === "resume") { location.replace("owner.html?demo=1&tutorial=resume"); return; }
     if (action === "resume") {
       const p = readProgress();
       if (p?.status === "in_progress") openTutorial({startAt: p.index});
@@ -613,6 +617,13 @@
     window.addEventListener("scroll", reposition, {passive: true, capture: true});
     window.visualViewport?.addEventListener("resize", reposition, {passive: true});
     document.addEventListener("keydown", trapKeyboard, true);
+    window.addEventListener("dpro:admin-code-changed", () => closeTutorial("in_progress"));
+    window.addEventListener("dpro:shop-code-changed", () => closeTutorial("in_progress"));
+    window.addEventListener("pagehide", () => {endCardDrag();});
+    document.addEventListener("click", event => {
+      if(!state.open||state.navigating||state.card?.contains(event.target)) return;
+      if(event.target?.closest?.('[data-view],[data-view-jump],#topAdminCodeClear,#adminClear')) closeTutorial("in_progress");
+    },true);
 
     try {
       await loadContract();
